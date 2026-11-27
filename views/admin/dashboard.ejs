@@ -1,0 +1,92 @@
+<%- include("partials/adminHeader", { pageTitle: "Dashboard", active: "dashboard" }) %>
+
+<% const fmt = (n) => '$' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); %>
+
+<div class="stat-grid">
+    <div class="stat-card"><span>Total orders</span><strong><%= totals.orders %></strong></div>
+    <div class="stat-card"><span>Net revenue</span><strong><%= fmt(totals.revenue) %></strong></div>
+    <div class="stat-card"><span>Discounts given</span><strong><%= fmt(totals.discounts) %></strong></div>
+</div>
+
+<div class="card dash-card">
+    <div class="dash-head">
+        <h3>Sales overview</h3>
+        <div class="chart-filters" id="chartFilters">
+            <% [['daily','Daily'],['weekly','Weekly'],['monthly','Monthly'],['yearly','Yearly']].forEach(([k, label]) => { %>
+                <button type="button" data-filter="<%= k %>" class="<%= chart.filter === k ? 'active' : '' %>"><%= label %></button>
+            <% }) %>
+        </div>
+    </div>
+    <p class="muted" style="font-size:12px; margin:0 0 8px;" id="chartHint"></p>
+    <div style="position:relative; height:320px;"><canvas id="salesChart"></canvas></div>
+</div>
+
+<div class="rank-grid">
+    <% const lists = [['Best selling products', topProducts, true], ['Best selling categories', topCategories, false], ['Best selling brands', topBrands, false]]; %>
+    <% lists.forEach(([heading, rows, withImage]) => { %>
+        <div class="card dash-card">
+            <h3><%= heading %> <span class="muted" style="font-size:12px; font-weight:400;">Top 10</span></h3>
+            <% if (rows.length === 0) { %>
+                <p class="muted" style="font-size:13px;">No sales yet.</p>
+            <% } else { %>
+                <ol class="rank-list">
+                    <% rows.forEach((r, i) => { %>
+                        <li>
+                            <span class="rank-no"><%= i + 1 %></span>
+                            <% if (withImage && r.image) { %><img src="<%= r.image %>" alt="" class="rank-img"><% } %>
+                            <div class="rank-name"><%= r.name %><% if (withImage && r.brand) { %><small><%= r.brand %></small><% } %></div>
+                            <div class="rank-num"><strong><%= r.units %></strong> sold<small><%= fmt(r.revenue) %></small></div>
+                        </li>
+                    <% }) %>
+                </ol>
+            <% } %>
+        </div>
+    <% }) %>
+</div>
+
+<%- include("partials/adminFooter") %>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+(function () {
+    const initial = <%- JSON.stringify(chart).replace(/</g, '\\u003c') %>;
+    const hints = { daily: "Last 30 days", weekly: "Last 12 weeks (Monday to Sunday)", monthly: "Last 12 months", yearly: "Last 5 years" };
+    const hint = document.getElementById("chartHint");
+    let chart;
+
+    function draw(data) {
+        hint.textContent = hints[data.filter] + " - net sales (after refunds) and number of orders";
+        const config = {
+            data: {
+                labels: data.labels,
+                datasets: [
+                    { type: "bar", label: "Sales ($)", data: data.amounts, backgroundColor: "rgba(107,107,61,.75)", borderRadius: 4, yAxisID: "y" },
+                    { type: "line", label: "Orders", data: data.orders, borderColor: "#c79a1d", backgroundColor: "#c79a1d", tension: .3, yAxisID: "y1" },
+                ],
+            },
+            options: {
+                maintainAspectRatio: false,
+                interaction: { mode: "index", intersect: false },
+                scales: {
+                    y: { beginAtZero: true, title: { display: true, text: "Sales ($)" } },
+                    y1: { beginAtZero: true, position: "right", grid: { drawOnChartArea: false }, ticks: { precision: 0 }, title: { display: true, text: "Orders" } },
+                },
+            },
+        };
+        if (typeof Chart === "undefined") { hint.textContent = "The chart library could not be loaded (check your internet connection)."; return; }
+        if (chart) chart.destroy();
+        chart = new Chart(document.getElementById("salesChart"), config);
+    }
+    draw(initial);
+
+    document.getElementById("chartFilters").addEventListener("click", async (e) => {
+        const btn = e.target.closest("button[data-filter]");
+        if (!btn) return;
+        const data = await adminFetch("/admin/dashboard/chart?filter=" + btn.dataset.filter, { method: "GET" });
+        if (!data.success) return adminToast(data.message || "Could not load the chart", "error");
+        document.querySelectorAll("#chartFilters button").forEach((b) => b.classList.toggle("active", b === btn));
+        draw(data);
+        history.replaceState(null, "", "/admin/dashboard?chart=" + data.filter);
+    });
+})();
+</script>

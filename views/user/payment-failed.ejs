@@ -1,0 +1,76 @@
+<%- include("../partials/storeHeader") %>
+
+<div class="container success-wrap">
+    <svg class="success-illustration" viewBox="0 0 240 200" role="img" aria-label="Payment failed">
+        <ellipse cx="120" cy="182" rx="78" ry="9" fill="#e9e4d2"/>
+        <rect x="46" y="62" width="148" height="104" rx="10" fill="#6b6b3d"/>
+        <rect x="46" y="82" width="148" height="22" fill="#4f4f2b"/>
+        <rect x="60" y="126" width="46" height="10" rx="3" fill="#a9a96f"/>
+        <rect x="60" y="144" width="30" height="8" rx="3" fill="#a9a96f"/>
+        <circle cx="184" cy="56" r="26" fill="#b3261e"/>
+        <path d="M173 45 l22 22 M195 45 l-22 22" stroke="#fff" stroke-width="6" stroke-linecap="round"/>
+        <circle cx="34" cy="50" r="4" fill="#c79a1d"/><circle cx="214" cy="118" r="3.5" fill="#c79a1d"/>
+    </svg>
+
+    <h1 class="shop-title fail-badge" style="text-align:center;">Payment failed</h1>
+    <p class="success-text">
+        We could not complete the payment for order <strong><%= order.orderId %></strong>, and you have not been charged.
+        <% if (order.paymentFailureReason) { %><br><span class="muted"><%= order.paymentFailureReason %></span><% } %>
+        <% if (canRetry) { %><br>Your items are saved with this order - retry now, or choose a different payment method.<% } %>
+    </p>
+
+    <div class="success-meta">
+        <div><span>Order ID</span><strong><%= order.orderId %></strong></div>
+        <div><span>Amount</span><strong><%= money(order.total) %></strong></div>
+        <div><span>Status</span><strong>Payment pending</strong></div>
+    </div>
+
+    <% if (canRetry) { %>
+        <% const current = order.paymentMethod; %>
+        <div class="retry-methods card" style="padding:16px;">
+            <p style="margin:0 0 8px; font-weight:600;">Pay again with</p>
+            <div class="pay-options" id="retryOptions">
+                <label class="pay-option <%= gateways.RAZORPAY ? '' : 'disabled' %>"><input type="radio" name="paymentMethod" value="RAZORPAY" <%= current === 'RAZORPAY' && gateways.RAZORPAY ? 'checked' : '' %> <%= gateways.RAZORPAY ? '' : 'disabled' %>><div><strong>Razorpay</strong><small><%= gateways.RAZORPAY ? 'Cards, UPI, net banking' : 'Not available right now' %></small></div></label>
+                <label class="pay-option <%= gateways.PAYPAL ? '' : 'disabled' %>"><input type="radio" name="paymentMethod" value="PAYPAL" <%= current === 'PAYPAL' && gateways.PAYPAL ? 'checked' : '' %> <%= gateways.PAYPAL ? '' : 'disabled' %>><div><strong>PayPal</strong><small><%= gateways.PAYPAL ? 'Approve on PayPal' : 'Not available right now' %></small></div></label>
+                <% const enough = walletBalance >= order.total; %>
+                <label class="pay-option <%= enough ? '' : 'disabled' %>"><input type="radio" name="paymentMethod" value="WALLET" <%= enough ? '' : 'disabled' %>><div><strong>KIYARA Wallet</strong><small>Balance <%= money(walletBalance) %><%= enough ? '' : ' - not enough' %></small></div></label>
+                <label class="pay-option"><input type="radio" name="paymentMethod" value="COD"><div><strong>Cash on Delivery</strong><small>Pay when it arrives</small></div></label>
+            </div>
+            <p class="error-msg" id="retryError"></p>
+        </div>
+    <% } %>
+
+    <div class="success-actions">
+        <% if (canRetry) { %><button type="button" class="btn-primary" id="retryBtn" style="border:none;">RETRY PAYMENT</button><% } %>
+        <a href="/orders/<%= order.orderId %>" class="btn-block" style="max-width:220px;">VIEW ORDER</a>
+        <a href="/cart" class="btn-block" style="max-width:220px;">GO TO BAG</a>
+        <a href="/products" class="btn-block" style="max-width:220px;">CONTINUE SHOPPING</a>
+    </div>
+</div>
+
+<% if (canRetry) { %>
+<script src="/js/payment.js"></script>
+<script>
+(function () {
+    const btn = document.getElementById("retryBtn");
+    const err = document.getElementById("retryError");
+    const preset = document.querySelector('#retryOptions input:checked');
+    if (!preset) { const first = document.querySelector('#retryOptions input:not(:disabled)'); if (first) first.checked = true; }
+
+    btn.addEventListener("click", async () => {
+        err.textContent = "";
+        const method = document.querySelector('#retryOptions input:checked');
+        if (!method) { err.textContent = "Choose a payment method"; return; }
+        btn.disabled = true; btn.textContent = "PROCESSING...";
+        const reset = () => { btn.disabled = false; btn.textContent = "RETRY PAYMENT"; };
+        try {
+            const data = await KiyaraPay.post("/orders/<%= order.orderId %>/retry-payment", { paymentMethod: method.value });
+            if (!data.success) { err.textContent = data.message || "Could not retry the payment"; return reset(); }
+            await KiyaraPay.handle(data, reset);
+        } catch (e) { err.textContent = "Something went wrong. Please try again."; reset(); }
+    });
+})();
+</script>
+<% } %>
+
+<%- include("../partials/storeFooter") %>

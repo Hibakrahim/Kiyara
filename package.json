@@ -1,0 +1,35 @@
+{
+  "name": "kiyara-jewels",
+  "version": "1.0.0",
+  "description": "KIYARA JEWELS - minimal fine jewellery e-commerce site",
+  "main": "app.js",
+  "scripts": {
+    "start": "node app.js",
+    "dev": "nodemon app.js",
+    "create-admin": "node scripts/createAdmin.js",
+    "seed-coupons": "node scripts/seedCoupons.js",
+    "migrate-images": "node scripts/migrateImagesToCloudinary.js",
+    "migrate-orders": "node scripts/migrateOrdersToQuantityModel.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "bcrypt": "^6.0.0",
+    "cloudinary": "^2.5.1",
+    "connect-mongo": "^6.0.0",
+    "dotenv": "^16.4.5",
+    "ejs": "^3.1.10",
+    "express": "^4.21.1",
+    "express-session": "^1.19.0",
+    "mongoose": "^8.9.0",
+    "multer": "^1.4.5-lts.1",
+    "nodemailer": "^10.0.12",
+    "passport": "^0.7.0",
+    "passport-google-oauth20": "^2.0.0"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.7"
+  }
+}

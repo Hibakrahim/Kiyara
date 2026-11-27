@@ -1,0 +1,150 @@
+<%- include("partials/adminHeader", { pageTitle: "Category Management", active: "categories" }) %>
+
+<div class="admin-toolbar">
+    <div style="display:flex; gap:12px; flex:1;">
+        <div class="admin-search">
+            <input type="text" id="searchInput" placeholder="Search categories" value="<%= search %>" autocomplete="off">
+            <button type="button" class="clear-btn <%= search ? 'show' : '' %>" id="clearSearch" aria-label="Clear search">&times;</button>
+        </div>
+        <select name="view" data-list-filter style="height:42px; border:1px solid var(--border); border-radius:4px; padding:0 12px;">
+            <option value="active" <%= !deleted ? 'selected' : '' %>>Active categories</option>
+            <option value="deleted" <%= deleted ? 'selected' : '' %>>Deleted categories</option>
+        </select>
+    </div>
+    <button type="button" class="btn-admin" id="addCategoryBtn">+ Add Category</button>
+</div>
+
+<div id="listContainer" data-url="/admin/categories" data-page="<%= currentPage %>">
+    <%- include("partials/categoryTable") %>
+</div>
+
+<!-- Add / Edit modal -->
+<div class="modal-overlay" id="categoryModal">
+    <div class="form-modal">
+        <h4 id="categoryModalTitle">Add Category</h4>
+        <form id="categoryForm" novalidate>
+            <div class="field">
+                <label>Name</label>
+                <input type="text" name="name" id="catName" maxlength="40" autocomplete="off">
+                <p class="error-msg" id="catNameError"></p>
+            </div>
+            <div class="field">
+                <label>Description (optional)</label>
+                <input type="text" name="description" id="catDescription" maxlength="200" autocomplete="off">
+                <p class="error-msg" id="catDescriptionError"></p>
+            </div>
+            <div class="row">
+                <button type="button" id="catCancel" class="btn-ghost">Cancel</button>
+                <button type="submit" id="catSave" class="btn-admin">Save</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<%- include("partials/adminFooter") %>
+
+<script>
+(function () {
+    const container = document.getElementById("listContainer");
+    const modal = document.getElementById("categoryModal");
+    const form = document.getElementById("categoryForm");
+    const title = document.getElementById("categoryModalTitle");
+    const nameInput = document.getElementById("catName");
+    const descInput = document.getElementById("catDescription");
+    const nameError = document.getElementById("catNameError");
+    const descError = document.getElementById("catDescriptionError");
+    const saveBtn = document.getElementById("catSave");
+    let editingId = null;
+
+    function openModal(category) {
+        editingId = category ? category.id : null;
+        title.textContent = category ? "Edit Category" : "Add Category";
+        nameInput.value = category ? category.name : "";
+        descInput.value = category ? category.description : "";
+        nameError.textContent = descError.textContent = "";
+        modal.classList.add("open");
+        nameInput.focus();
+    }
+    function closeModal() { modal.classList.remove("open"); }
+
+    document.getElementById("addCategoryBtn").addEventListener("click", () => openModal(null));
+    document.getElementById("catCancel").addEventListener("click", closeModal);
+    modal.addEventListener("click", (e) => { if (e.target === modal) closeModal(); });
+
+    form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        nameError.textContent = descError.textContent = "";
+
+        const name = nameInput.value.trim();
+        if (!name) { nameError.textContent = "Category name is required"; return; }
+
+        saveBtn.disabled = true;
+        const url = editingId ? "/admin/categories/" + editingId : "/admin/categories";
+        const result = await adminFetch(url, { method: editingId ? "PUT" : "POST", body: { name: name, description: descInput.value.trim() } });
+        saveBtn.disabled = false;
+
+        if (result.success) {
+            closeModal();
+            adminToast(result.message);
+            KiyaraList.reload(!editingId); // a new category lands on page 1 (newest first)
+        } else if (result.errors) {
+            nameError.textContent = result.errors.name || "";
+            descError.textContent = result.errors.description || "";
+        } else {
+            adminToast(result.message || "Something went wrong", "error");
+        }
+    });
+
+    // Row actions (delegated - the table is replaced by AJAX)
+    container.addEventListener("click", async (e) => {
+        const btn = e.target.closest("[data-action]");
+        if (!btn) return;
+        const id = btn.dataset.id;
+
+        if (btn.dataset.action === "edit") {
+            openModal({ id: id, name: btn.dataset.name, description: btn.dataset.description });
+            return;
+        }
+
+        if (btn.dataset.action === "toggle") {
+            const listing = btn.dataset.listed === "true";
+            const ok = await confirmAction({
+                title: (listing ? "Unlist " : "List ") + btn.dataset.name + "?",
+                body: listing ? "All products in this category will be hidden from the store." : "Its products will be visible in the store again.",
+                confirmText: listing ? "Unlist" : "List",
+                danger: listing,
+            });
+            if (!ok) return;
+            const result = await adminFetch("/admin/categories/" + id + "/listing", { method: "PATCH" });
+            result.success ? (adminToast(result.message), KiyaraList.reload()) : adminToast(result.message, "error");
+            return;
+        }
+
+        if (btn.dataset.action === "delete") {
+            const ok = await confirmAction({
+                title: "Delete " + btn.dataset.name + "?",
+                body: "The category will be removed (soft delete) and its products will be hidden from the store.",
+                confirmText: "Delete",
+            });
+            if (!ok) return;
+            const result = await adminFetch("/admin/categories/" + id, { method: "DELETE" });
+            result.success ? (adminToast(result.message), KiyaraList.reload()) : adminToast(result.message, "error");
+            return;
+        }
+
+        if (btn.dataset.action === "restore") {
+            const ok = await confirmAction({
+                title: "Restore " + btn.dataset.name + "?",
+                body: "The category will return to the Active list.",
+                confirmText: "Restore",
+                danger: false,
+            });
+            if (!ok) return;
+            const result = await adminFetch("/admin/categories/" + id + "/restore", { method: "PATCH" });
+            result.success ? (adminToast(result.message), KiyaraList.reload()) : adminToast(result.message, "error");
+        }
+    });
+})();
+</script>
+</body>
+</html>

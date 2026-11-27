@@ -1,0 +1,40 @@
+<%- include("../partials/storeHeader") %>
+
+<div class="container success-wrap">
+    <svg class="success-illustration" viewBox="0 0 240 200" role="img" aria-label="Order placed">
+        <ellipse cx="120" cy="182" rx="78" ry="9" fill="#e9e4d2"/>
+        <rect x="52" y="82" width="136" height="96" rx="6" fill="#6b6b3d"/>
+        <rect x="42" y="64" width="156" height="30" rx="5" fill="#85854e"/>
+        <rect x="112" y="64" width="16" height="114" fill="#f1eee6"/>
+        <path d="M120 64 C100 28 66 36 82 58 C92 70 112 64 120 64Z" fill="none" stroke="#85854e" stroke-width="7" stroke-linecap="round"/>
+        <path d="M120 64 C140 28 174 36 158 58 C148 70 128 64 120 64Z" fill="none" stroke="#85854e" stroke-width="7" stroke-linecap="round"/>
+        <circle cx="188" cy="46" r="24" fill="#23703a"/>
+        <path d="M177 46 l8 9 l16 -18" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="40" cy="48" r="4" fill="#c79a1d"/><circle cx="214" cy="104" r="3.5" fill="#c79a1d"/><circle cx="26" cy="116" r="3" fill="#85854e"/>
+    </svg>
+
+    <h1 class="shop-title" style="text-align:center;">Thank you for your order!</h1>
+    <% const methodNames = { COD: "Cash on Delivery", RAZORPAY: "Razorpay (online)", PAYPAL: "PayPal", WALLET: "KIYARA Wallet" }; %>
+    <p class="success-text">
+        <% if (order.paymentMethod === "COD") { %>
+            Your order has been placed successfully. We're preparing your jewellery and will let you know as soon as it ships. You'll pay in cash when it arrives.
+        <% } else { %>
+            Your payment of <strong><%= money(order.total) %></strong> was received and your order is confirmed. We're preparing your jewellery and will let you know as soon as it ships.
+        <% } %>
+    </p>
+
+    <div class="success-meta">
+        <div><span>Order ID</span><strong><%= order.orderId %></strong></div>
+        <div><span><%= order.paymentMethod === "COD" ? "Total to pay" : "Amount paid" %></span><strong><%= money(order.total) %></strong></div>
+        <div><span>Payment</span><strong><%= methodNames[order.paymentMethod] %></strong></div>
+        <% if (order.couponCode) { %><div><span>Coupon</span><strong><%= order.couponCode %> (-<%= money(order.couponDiscount) %>)</strong></div><% } %>
+        <% if (order.gatewayPaymentId && order.paymentMethod !== "WALLET") { %><div><span>Transaction</span><strong><%= order.gatewayPaymentId %></strong></div><% } %>
+    </div>
+
+    <div class="success-actions">
+        <a href="/orders/<%= order.orderId %>" class="btn-primary">VIEW ORDER DETAILS</a>
+        <a href="/products" class="btn-block" style="max-width:240px;">CONTINUE SHOPPING</a>
+    </div>
+</div>
+
+<%- include("../partials/storeFooter") %>

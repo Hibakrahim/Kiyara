@@ -1,0 +1,8 @@
+<%# Server-side pager. Pass: totalPages, currentPage, baseUrl (e.g. "/admin/coupons?search=x" - may already contain ?) %>
+<% if (totalPages > 1) { const sep = baseUrl.includes('?') ? '&' : '?'; %>
+    <div class="pagination" style="margin-top:18px;">
+        <% if (currentPage > 1) { %><a href="<%= baseUrl %><%= sep %>page=<%= currentPage - 1 %>">&laquo;</a><% } %>
+        <% for (let i = 1; i <= totalPages; i++) { %><a href="<%= baseUrl %><%= sep %>page=<%= i %>" class="<%= i === currentPage ? 'active' : '' %>"><%= i %></a><% } %>
+        <% if (currentPage < totalPages) { %><a href="<%= baseUrl %><%= sep %>page=<%= currentPage + 1 %>">&raquo;</a><% } %>
+    </div>
+<% } %>

@@ -1,0 +1,99 @@
+<%- include("../partials/storeHeader") %>
+
+<div class="container cart-wrap">
+    <div class="breadcrumb"><a href="/">Home</a> / <span>Bag</span></div>
+    <h1 class="shop-title">Your Bag</h1>
+
+    <% if (notice) { %><div class="alert alert-error"><%= notice %></div><% } %>
+
+    <% if (cart.items.length === 0) { %>
+        <div class="empty-state">
+            <h3>Your bag is empty</h3>
+            <p>Discover something you'll love.</p>
+            <a href="/products" class="btn-block" style="max-width:220px; margin:16px auto 0;">CONTINUE SHOPPING</a>
+        </div>
+    <% } else { %>
+        <div class="cart-layout">
+            <div class="cart-items" id="cartItems">
+                <% cart.items.forEach((item) => { %>
+                    <%
+                        const p = item.product;
+                        const disabled = item.status !== 'OK';
+                    %>
+                    <div class="cart-row <%= disabled ? 'is-disabled' : '' %>" data-product-id="<%= item.productId %>" data-status="<%= item.status %>">
+                        <% if (p) { %>
+                            <a href="/products/<%= p._id %>" class="cart-img"><img src="<%= p.images[0] %>" alt="<%= p.name %>"></a>
+                        <% } else if (item.display && item.display.image) { %>
+                            <div class="cart-img"><img src="<%= item.display.image %>" alt="<%= item.display.name %>"><span class="unavail-badge">Unavailable</span></div>
+                        <% } else { %>
+                            <div class="cart-img placeholder"><span class="unavail-badge">Unavailable</span></div>
+                        <% } %>
+
+                        <div class="cart-details">
+                            <% if (p) { %>
+                                <div class="product-cat"><%= p.category.name %></div>
+                                <a href="/products/<%= p._id %>" class="product-name"><%= p.name %></a>
+                                <div class="price-row">
+                                    <span class="price-now"><%= money(p.salePrice) %></span>
+                                    <% if (p.discountPercent > 0) { %><span class="price-was"><%= money(p.price) %></span><% } %>
+                                </div>
+                            <% } else { %>
+                                <div class="product-name"><%= item.display ? item.display.name : 'Product unavailable' %></div>
+                            <% } %>
+
+                            <% if (item.status === 'UNAVAILABLE') { %>
+                                <div class="stock-msg out">
+                                    <strong><%= item.reason === 'REMOVED' ? 'No longer available.' : 'Currently unavailable.' %></strong>
+                                    <%= item.reason === 'BLOCKED' ? 'This product has been blocked by the store.' : (item.reason === 'REMOVED' ? 'This product was removed from the store.' : 'This product cannot be bought right now.') %>
+                                    Remove it to continue to checkout.
+                                </div>
+                            <% } else if (item.status === 'OUT_OF_STOCK') { %>
+                                <div class="stock-msg out">Out of stock. Remove it, or check back later.</div>
+                            <% } else if (item.status === 'OVER_LIMIT') { %>
+                                <div class="stock-msg low">You can buy at most <%= maxQty %> of this piece per order - reduce the quantity to continue.</div>
+                            <% } else if (item.status === 'LOW_STOCK') { %>
+                                <div class="stock-msg low">Only <%= p.stock %> left in stock - reduce the quantity to continue.</div>
+                            <% } %>
+
+                            <div class="cart-controls">
+                                <div class="stepper">
+                                    <button type="button" data-cart-action="dec" aria-label="Decrease quantity"
+                                        <%= (item.status === 'UNAVAILABLE' || item.status === 'OUT_OF_STOCK' || item.quantity <= 1) ? 'disabled' : '' %>>&minus;</button>
+                                    <input type="text" value="<%= item.quantity %>" readonly data-qty aria-label="Quantity">
+                                    <button type="button" data-cart-action="inc" aria-label="Increase quantity"
+                                        <%= (disabled || item.quantity >= item.maxQty) ? 'disabled' : '' %>>+</button>
+                                </div>
+                                <button type="button" class="link-btn" data-cart-action="remove">Remove</button>
+                            </div>
+                        </div>
+
+                        <div class="cart-line-total" data-line-total><%= disabled ? '—' : money(item.lineTotal) %></div>
+                    </div>
+                <% }); %>
+            </div>
+
+            <aside class="cart-summary card">
+                <h3 style="margin:0 0 18px;">Order summary</h3>
+                <div class="sum-row"><span>Items</span><span id="sumItems"><%= cart.itemCount %></span></div>
+                <% if (cart.savings > 0) { %>
+                    <div class="sum-row savings" id="sumSavingsRow"><span>You save</span><span id="sumSavings"><%= money(cart.savings) %></span></div>
+                <% } else { %>
+                    <div class="sum-row savings" id="sumSavingsRow" hidden><span>You save</span><span id="sumSavings">$0</span></div>
+                <% } %>
+                <div class="sum-row total"><span>Subtotal</span><span id="sumSubtotal"><%= money(cart.subtotal) %></span></div>
+                <p class="muted" style="font-size:12px;">Shipping and coupons are applied at checkout. Maximum <%= maxQty %> units per product.</p>
+
+                <div class="alert alert-error" id="checkoutBlocked" <%= cart.canCheckout ? 'hidden' : '' %>>
+                    Some items are unavailable, out of stock or over the allowed quantity. Remove or adjust them to proceed to checkout.
+                </div>
+
+                <a href="/checkout" class="btn-primary checkout-btn <%= cart.canCheckout ? '' : 'is-disabled' %>" id="checkoutBtn"
+                    <%= cart.canCheckout ? '' : 'aria-disabled="true" tabindex="-1"' %>>PROCEED TO CHECKOUT</a>
+                <a href="/products" class="auth-footer-link" style="display:block;"><span style="text-decoration:underline;">Continue shopping</span></a>
+            </aside>
+        </div>
+    <% } %>
+</div>
+
+<script src="/js/cart.js"></script>
+<%- include("../partials/storeFooter") %>

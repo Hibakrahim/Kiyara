@@ -1,0 +1,163 @@
+<%- include("../partials/storeHeader") %>
+<%
+    const fmtDate = (d) => new Date(d).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+    const badge = orderBadge(order);
+    const returnLabels = { REQUESTED: 'Waiting for review', APPROVED: 'Approved', REJECTED: 'Rejected' };
+%>
+
+<div class="account-layout">
+    <%- include("../partials/accountSidebar", { user, active: "orders" }) %>
+
+    <main class="account-main" id="orderPage" data-order-id="<%= order.orderId %>">
+        <div class="breadcrumb"><a href="/orders">My Orders</a> / <%= order.orderId %></div>
+
+        <div class="order-title-row">
+            <div>
+                <h1 style="margin:0 0 4px;"><%= order.orderId %></h1>
+                <div class="muted" style="font-size:13px;">
+                    Placed on <%= fmtDate(order.createdAt) %>
+                    &middot; <%= ({ COD: "Cash on Delivery", RAZORPAY: "Razorpay", PAYPAL: "PayPal", WALLET: "KIYARA Wallet" })[order.paymentMethod] %> (<%= order.paymentStatus === 'PAID' ? 'Paid' : order.paymentStatus === 'FAILED' ? 'Payment failed' : 'Payment pending' %>)
+                    <% if (order.paymentStatus === 'FAILED' && order.status === 'PENDING') { %>&middot; <a href="/orders/<%= order.orderId %>/payment-failed" style="color:#b3261e; font-weight:600;">Retry payment</a><% } %>
+                </div>
+            </div>
+            <span class="order-status st-<%= badge.key %>"><%= badge.label %></span>
+        </div>
+
+        <div class="order-actions">
+            <% if (canInvoice) { %><a href="/orders/<%= order.orderId %>/invoice" class="btn-card action-link">Download invoice (PDF)</a><% } %>
+            <% if (canCancel) { %><button type="button" class="btn-card action-link danger-outline" id="cancelOrderBtn">Cancel order</button><% } %>
+            <% if (canReturn) { %><button type="button" class="btn-card action-link" id="returnOrderBtn">Return all items</button><% } %>
+        </div>
+
+        <% if (order.status === 'CANCELLED') { %>
+            <div class="alert alert-error">This order was cancelled<% if (order.cancelReason) { %>: <%= order.cancelReason %><% } %>.<% if (order.cancelRefundTotal > 0) { %> <%= money(order.cancelRefundTotal) %> was refunded to your <a href="/wallet">wallet</a>.<% } %></div>
+        <% } %>
+        <% if (order.status === 'RETURNED') { %>
+            <div class="alert alert-success">All items of this order were returned.</div>
+        <% } %>
+        <% if (order.status === 'RETURN_REQUESTED') { %>
+            <div class="alert alert-error" style="background:#fff4de; color:#8a5a00; border-color:#f0dcae;">Return requested on <%= fmtDate(order.returnRequestedAt) %>. Reason: <%= order.returnReason %></div>
+        <% } %>
+
+        <div class="card" style="padding:0;">
+            <% order.items.forEach((it) => { %>
+                <% const st = qtyState(it); %>
+                <div class="detail-item <%= st.billed === 0 ? 'is-cancelled' : '' %>">
+                    <a href="/products/<%= it.product %>"><img src="<%= it.image %>" alt=""></a>
+                    <div class="info">
+                        <a href="/products/<%= it.product %>" class="product-name"><%= it.name %></a>
+                        <div class="muted" style="font-size:12px;">
+                            <%= money(it.price) %><% if (it.discountPercent > 0) { %> <s><%= money(it.mrp) %></s><% } %> each
+                        </div>
+
+                        <!-- Where every unit stands -->
+                        <div class="qty-chips">
+                            <span class="chip-q">Ordered <strong><%= st.ordered %></strong></span>
+                            <% if (st.cancelled > 0) { %><span class="chip-q chip-cancelled">Cancelled <strong><%= st.cancelled %></strong></span><% } %>
+                            <% if (st.returnPending > 0) { %><span class="chip-q chip-pending">Return pending <strong><%= st.returnPending %></strong></span><% } %>
+                            <% if (st.returnApproved > 0) { %><span class="chip-q chip-returned">Returned <strong><%= st.returnApproved %></strong></span><% } %>
+                            <% if (st.returnRejected > 0) { %><span class="chip-q chip-rejected">Return rejected <strong><%= st.returnRejected %></strong></span><% } %>
+                        </div>
+
+                        <% (it.cancellations || []).forEach((c) => { %>
+                            <div class="item-cancelled">Cancelled <%= c.quantity %><% if (c.reason) { %> &mdash; <%= c.reason %><% } %></div>
+                        <% }); %>
+                        <% if (st.cancelled > 0 && !(it.cancellations || []).length && it.cancelReason) { %>
+                            <div class="item-cancelled">Cancelled &mdash; <%= it.cancelReason %></div>
+                        <% } %>
+
+                        <% (it.returns || []).forEach((r) => { %>
+                            <div class="return-line rl-<%= r.status.toLowerCase() %>">
+                                <strong>Return of <%= r.quantity %></strong> &middot; <%= returnLabels[r.status] %> &middot; <%= fmtDate(r.requestedAt) %>
+                                <div class="muted">Your reason: <%= r.reason %></div>
+                                <% if (r.status === 'APPROVED') { %><div>Refund: <strong><%= money(r.refundAmount) %></strong></div><% } %>
+                                <% if (r.adminNote) { %><div class="muted">Store note: <%= r.adminNote %></div><% } %>
+                            </div>
+                        <% }); %>
+
+                        <div class="item-actions">
+                            <% if (canCancel && st.cancellable > 0) { %>
+                                <button type="button" class="link-btn" data-cancel-item="<%= it._id %>" data-item-name="<%= it.name %>" data-max="<%= st.cancellable %>">
+                                    Cancel<%= st.cancellable > 1 ? ' items' : ' item' %>
+                                </button>
+                            <% } %>
+                            <% if (order.status === 'DELIVERED' && st.returnable > 0) { %>
+                                <button type="button" class="link-btn" data-return-item="<%= it._id %>" data-item-name="<%= it.name %>" data-max="<%= st.returnable %>">
+                                    Return<%= st.returnable > 1 ? ' items' : ' item' %>
+                                </button>
+                            <% } %>
+                        </div>
+                    </div>
+                    <div class="line-total"><%= money(it.price * st.billed) %></div>
+                </div>
+            <% }); %>
+        </div>
+
+        <div class="detail-grid">
+            <div class="card">
+                <h4 class="box-title">Delivery address</h4>
+                <strong><%= order.address.name %></strong>
+                <p style="margin:6px 0 0; line-height:1.7; font-size:14px;">
+                    <%= order.address.addressLine1 %><% if (order.address.addressLine2) { %>, <%= order.address.addressLine2 %><% } %><br>
+                    <%= order.address.city %>, <%= order.address.state %> - <%= order.address.pinCode %><br>
+                    <%= order.address.country %><br>
+                    Phone: <%= order.address.phone %>
+                </p>
+            </div>
+
+            <div class="card">
+                <h4 class="box-title">Price details</h4>
+                <div class="sum-row"><span>Price</span><span><%= money(order.mrpTotal) %></span></div>
+                <% if (order.discount > 0) { %><div class="sum-row savings"><span>Discount</span><span>-<%= money(order.discount) %></span></div><% } %>
+                <div class="sum-row"><span>Subtotal</span><span><%= money(order.subtotal) %></span></div>
+                <% if (order.couponDiscount > 0) { %><div class="sum-row savings"><span>Coupon<%= order.couponCode ? ' (' + order.couponCode + ')' : '' %></span><span>-<%= money(order.couponDiscount) %></span></div><% } %>
+                <% if (order.taxRate > 0) { %><div class="sum-row"><span>Tax (<%= order.taxRate %>%)</span><span><%= money(order.tax) %></span></div><% } %>
+                <div class="sum-row"><span>Shipping</span><span><%= order.shipping === 0 ? 'Free' : money(order.shipping) %></span></div>
+                <div class="sum-row total"><span><%= order.status === 'CANCELLED' ? 'Order total (cancelled)' : 'Total' %></span><span><%= money(order.total) %></span></div>
+                <% if (order.refundTotal > 0) { %><div class="sum-row savings"><span>Refunded to wallet (returns)</span><span><%= money(order.refundTotal) %></span></div><% } %>
+                <% if (order.cancelRefundTotal > 0) { %><div class="sum-row savings"><span>Refunded to wallet (cancellations)</span><span><%= money(order.cancelRefundTotal) %></span></div><% } %>
+            </div>
+        </div>
+    </main>
+</div>
+
+<!-- Cancel modal: how many units + optional reason -->
+<div class="modal-overlay" id="cancelModal">
+    <div class="confirm-modal" style="width:420px;">
+        <h4 id="cancelTitle" style="margin:0 0 6px;">Cancel order?</h4>
+        <p id="cancelBody" style="margin:0 0 12px;">The items go back to stock. This can't be undone.</p>
+        <div class="qty-pick" id="cancelQtyRow" hidden>
+            <label for="cancelQty">How many to cancel?</label>
+            <select id="cancelQty"></select>
+            <span class="muted" id="cancelQtyHint"></span>
+        </div>
+        <textarea id="cancelReason" rows="3" maxlength="300" placeholder="Reason for cancellation (optional)" class="modal-textarea"></textarea>
+        <p class="error-msg" id="cancelError"></p>
+        <div class="row">
+            <button type="button" id="cancelClose">Keep it</button>
+            <button type="button" id="cancelConfirm" class="danger">Confirm cancel</button>
+        </div>
+    </div>
+</div>
+
+<!-- Return modal: how many units + mandatory reason -->
+<div class="modal-overlay" id="returnModal">
+    <div class="confirm-modal" style="width:420px;">
+        <h4 id="returnTitle" style="margin:0 0 6px;">Return items</h4>
+        <p id="returnBody" style="margin:0 0 12px;">Please tell us why you're returning them. Once our team approves the return, the amount is refunded to your KIYARA Wallet.</p>
+        <div class="qty-pick" id="returnQtyRow" hidden>
+            <label for="returnQty">How many to return?</label>
+            <select id="returnQty"></select>
+            <span class="muted" id="returnQtyHint"></span>
+        </div>
+        <textarea id="returnReason" rows="3" maxlength="300" placeholder="Reason for return (required)" class="modal-textarea"></textarea>
+        <p class="error-msg" id="returnError"></p>
+        <div class="row">
+            <button type="button" id="returnClose">Cancel</button>
+            <button type="button" id="returnConfirm" class="danger">Request return</button>
+        </div>
+    </div>
+</div>
+
+<script src="/js/orders.js"></script>
+<%- include("../partials/storeFooter") %>

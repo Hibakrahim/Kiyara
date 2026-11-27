@@ -1,0 +1,96 @@
+<%- include("partials/adminHeader", { pageTitle: "Sales Report", active: "sales" }) %>
+
+<% const fmt = (n) => '$' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); %>
+<% const day = (d) => new Date(d).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }); %>
+
+<form method="GET" action="/admin/sales-report" class="report-filters" id="reportForm">
+    <div>
+        <label>Report type</label>
+        <select name="period" id="periodSelect">
+            <% [['daily','Daily (today)'],['weekly','Weekly (last 7 days)'],['monthly','Monthly (this month)'],['yearly','Yearly (this year)'],['custom','Custom dates']].forEach(([k, label]) => { %>
+                <option value="<%= k %>" <%= query.period === k ? 'selected' : '' %>><%= label %></option>
+            <% }) %>
+        </select>
+    </div>
+    <div class="custom-dates" <%= query.period === 'custom' ? '' : 'hidden' %>>
+        <label>From</label><input type="date" name="from" id="fromDate" value="<%= query.from %>" max="<%= new Date().toISOString().slice(0, 10) %>">
+    </div>
+    <div class="custom-dates" <%= query.period === 'custom' ? '' : 'hidden' %>>
+        <label>To</label><input type="date" name="to" id="toDate" value="<%= query.to %>" max="<%= new Date().toISOString().slice(0, 10) %>">
+    </div>
+    <button type="submit" class="btn-olive">Generate</button>
+    <a href="/admin/sales-report" class="btn-outline">Reset</a>
+
+    <% if (!report.error) { %>
+        <span style="flex:1;"></span>
+        <% const dl = new URLSearchParams({ period: report.period, from: report.from, to: report.to }).toString(); %>
+        <a class="btn-outline" href="/admin/sales-report/download?format=pdf&<%= dl %>">Download PDF</a>
+        <a class="btn-outline" href="/admin/sales-report/download?format=excel&<%= dl %>">Download Excel</a>
+    <% } %>
+</form>
+<p class="error-msg" id="reportError" style="margin:-8px 0 14px;"><%= report.error || '' %></p>
+
+<% if (!report.error) { %>
+    <p class="muted" style="margin:0 0 14px; font-size:13px;">Showing orders placed from <strong><%= day(report.range.start) %></strong> to <strong><%= day(report.range.end) %></strong>. Cancelled orders and unpaid online orders are not counted.</p>
+
+    <div class="stat-grid">
+        <div class="stat-card"><span>Sales count (orders)</span><strong><%= report.summary.orderCount %></strong></div>
+        <div class="stat-card"><span>Order amount</span><strong><%= fmt(report.summary.orderAmount) %></strong></div>
+        <div class="stat-card"><span>Total discount</span><strong><%= fmt(report.summary.totalDiscount) %></strong></div>
+        <div class="stat-card"><span>Coupon deductions</span><strong><%= fmt(report.summary.couponDiscount) %></strong></div>
+        <div class="stat-card"><span>Net revenue</span><strong><%= fmt(report.summary.netRevenue) %></strong></div>
+    </div>
+    <p class="muted" style="font-size:12px; margin:-6px 0 16px;">
+        Gross <%= fmt(report.summary.grossAmount) %> &minus; offer discounts <%= fmt(report.summary.offerDiscount) %> &minus; coupons <%= fmt(report.summary.couponDiscount) %> + tax and shipping = order amount <%= fmt(report.summary.orderAmount) %>;
+        refunded to wallets <%= fmt(report.summary.refunded) %>.
+    </p>
+
+    <table class="admin-table">
+        <thead>
+            <tr><th>Date</th><th>Order ID</th><th>Customer</th><th>Items</th><th>Gross</th><th>Offer disc.</th><th>Coupon</th><th>Order amount</th><th>Payment</th></tr>
+        </thead>
+        <tbody>
+            <% if (report.rows.length === 0) { %>
+                <tr><td colspan="9" style="text-align:center; color:var(--muted); padding:40px;">No sales in this period.</td></tr>
+            <% } else { report.rows.forEach((r) => { %>
+                <tr>
+                    <td><%= day(r.date) %></td>
+                    <td><a href="/admin/orders/<%= r.orderId %>"><strong><%= r.orderId %></strong></a></td>
+                    <td><%= r.customer %></td>
+                    <td><%= r.items %></td>
+                    <td><%= fmt(r.gross) %></td>
+                    <td><%= r.offerDiscount ? '-' + fmt(r.offerDiscount) : '-' %></td>
+                    <td><%= r.couponDiscount ? '-' + fmt(r.couponDiscount) : '-' %><% if (r.couponCode) { %><div class="muted" style="font-size:11px;"><%= r.couponCode %></div><% } %></td>
+                    <td><strong><%= fmt(r.total) %></strong></td>
+                    <td><%= r.payment %></td>
+                </tr>
+            <% }) } %>
+        </tbody>
+    </table>
+
+    <% const base = '/admin/sales-report?' + new URLSearchParams({ period: report.period, from: report.from, to: report.to }).toString(); %>
+    <%- include("partials/adminPager", { totalPages: report.totalPages, currentPage: report.currentPage, baseUrl: base }) %>
+<% } %>
+
+<%- include("partials/adminFooter") %>
+<script>
+(function () {
+    const select = document.getElementById("periodSelect");
+    const form = document.getElementById("reportForm");
+    const err = document.getElementById("reportError");
+    const toggle = () => document.querySelectorAll(".custom-dates").forEach((el) => (el.hidden = select.value !== "custom"));
+    select.addEventListener("change", toggle);
+
+    form.addEventListener("submit", (e) => {
+        err.textContent = "";
+        if (select.value !== "custom") {
+            document.getElementById("fromDate").disabled = true;   // keep the URL clean for the preset ranges
+            document.getElementById("toDate").disabled = true;
+            return;
+        }
+        const from = document.getElementById("fromDate").value, to = document.getElementById("toDate").value;
+        if (!from || !to) { e.preventDefault(); err.textContent = "Choose both a start date and an end date"; }
+        else if (from > to) { e.preventDefault(); err.textContent = "The start date cannot be after the end date"; }
+    });
+})();
+</script>

@@ -1,0 +1,124 @@
+<% const isEdit = !!product; %>
+<%- include("partials/adminHeader", {
+    pageTitle: isEdit ? "Edit Product" : "Add Product",
+    active: "products",
+    extraHead: '<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.css">'
+}) %>
+
+<div class="breadcrumb"><a href="/admin/products">Products</a> / <%= isEdit ? 'Edit' : 'Add' %></div>
+
+<form id="productForm" class="card product-form" novalidate
+    data-action="<%= isEdit ? '/admin/products/' + product._id : '/admin/products' %>"
+    data-method="<%= isEdit ? 'PUT' : 'POST' %>"
+    data-min="<%= minImages %>" data-max="<%= maxImages %>"
+    data-existing="<%= JSON.stringify(isEdit ? product.images : []) %>">
+
+    <div class="form-grid">
+        <div class="field span-2">
+            <label>Product Name</label>
+            <input type="text" name="name" maxlength="100" value="<%= isEdit ? product.name : '' %>">
+            <p class="error-msg" id="err-name"></p>
+        </div>
+
+        <div class="field">
+            <label>Category</label>
+            <select name="category">
+                <option value="">Select category</option>
+                <% categories.forEach((c) => { %>
+                    <option value="<%= c._id %>" <%= isEdit && String(product.category) === String(c._id) ? 'selected' : '' %>><%= c.name %></option>
+                <% }); %>
+            </select>
+            <p class="error-msg" id="err-category"></p>
+            <% if (categories.length === 0) { %>
+                <p class="hint">No categories yet - <a href="/admin/categories" style="text-decoration:underline;">add one first</a>.</p>
+            <% } %>
+        </div>
+
+        <div class="field">
+            <label>Brand (optional)</label>
+            <input type="text" name="brand" maxlength="50" value="<%= isEdit ? product.brand : '' %>">
+            <p class="error-msg" id="err-brand"></p>
+        </div>
+
+        <div class="field">
+            <label>Regular Price ($)</label>
+            <input type="number" name="price" min="0" step="0.01" value="<%= isEdit ? product.price : '' %>">
+            <p class="error-msg" id="err-price"></p>
+        </div>
+
+        <div class="field">
+            <label>Product discount (%)</label>
+            <input type="number" name="discountPercent" min="0" max="90" step="1" value="<%= isEdit ? (product.manualDiscountPercent ?? product.discountPercent) : 0 %>">
+            <p class="error-msg" id="err-discountPercent"></p>
+            <p class="muted" style="font-size:11px; margin:2px 0 0;">If a product or category offer is bigger, the bigger discount is used.</p>
+        </div>
+
+        <div class="field">
+            <label>Stock (units)</label>
+            <input type="number" name="stock" min="0" step="1" value="<%= isEdit ? product.stock : '' %>">
+            <p class="error-msg" id="err-stock"></p>
+        </div>
+
+        <div class="field" style="display:flex; align-items:flex-end;">
+            <label style="display:flex; align-items:center; gap:10px; text-transform:none; letter-spacing:0; font-size:14px; font-weight:400; margin-bottom:14px;">
+                <input type="checkbox" name="isListed" style="width:auto; height:auto;" <%= !isEdit || product.isListed ? 'checked' : '' %>>
+                Listed (visible in the store)
+            </label>
+        </div>
+
+        <div class="field span-2">
+            <label>Description</label>
+            <textarea name="description" rows="4" maxlength="2000"><%= isEdit ? product.description : '' %></textarea>
+            <p class="error-msg" id="err-description"></p>
+        </div>
+
+        <div class="field span-2">
+            <label>Highlights (one per line, up to 8)</label>
+            <textarea name="highlights" rows="4" placeholder="18k solid gold&#10;Ethically sourced diamonds&#10;Hand-finished in our atelier"><%= isEdit ? (product.highlights || []).join('\n') : '' %></textarea>
+            <p class="error-msg" id="err-highlights"></p>
+        </div>
+    </div>
+
+    <div class="field">
+        <label>Product Images <span style="font-weight:400; color:var(--muted); text-transform:none; letter-spacing:0;">(minimum <%= minImages %>, maximum <%= maxImages %> - each image is cropped to a square before upload)</span></label>
+        <div class="image-grid" id="imageGrid"></div>
+        <div style="display:flex; align-items:center; gap:14px; margin-top:12px;">
+            <button type="button" class="btn-ghost" id="addImageBtn">+ Add image</button>
+            <span id="imageCounter" style="font-size:13px; color:var(--muted);"></span>
+        </div>
+        <input type="file" id="imageInput" accept="image/jpeg,image/png,image/webp" multiple hidden>
+        <p class="error-msg" id="err-images"></p>
+    </div>
+
+    <div style="display:flex; gap:12px; margin-top:8px;">
+        <a href="/admin/products" class="btn-ghost" style="display:inline-flex; align-items:center;">Cancel</a>
+        <button type="submit" class="btn-admin" id="saveProduct"><%= isEdit ? 'Save Changes' : 'Add Product' %></button>
+    </div>
+</form>
+
+<!-- Crop modal -->
+<div class="modal-overlay" id="cropOverlay">
+    <div class="crop-modal-lg">
+        <h4 style="margin:0 0 4px;">Crop &amp; resize image</h4>
+        <p style="margin:0 0 12px; font-size:12px; color:var(--muted);" id="cropProgress"></p>
+        <div class="cropper-stage"><img id="cropImage" alt=""></div>
+        <div class="crop-tools">
+            <button type="button" class="action-btn" id="zoomIn">Zoom +</button>
+            <button type="button" class="action-btn" id="zoomOut">Zoom &minus;</button>
+            <button type="button" class="action-btn" id="rotateLeft">Rotate</button>
+            <button type="button" class="action-btn" id="cropReset">Reset</button>
+            <span style="margin-left:auto; font-size:12px; color:var(--muted);">Output: 800 &times; 800 px</span>
+        </div>
+        <div class="row" style="display:flex; gap:12px; margin-top:16px;">
+            <button type="button" class="btn-ghost" id="cropCancel" style="flex:1;">Skip this image</button>
+            <button type="button" class="btn-admin" id="cropConfirm" style="flex:1;">Crop &amp; add</button>
+        </div>
+    </div>
+</div>
+
+<%- include("partials/adminFooter") %>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.js"></script>
+<script src="/js/adminProductForm.js"></script>
+</body>
+</html>

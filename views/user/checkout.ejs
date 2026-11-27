@@ -1,0 +1,245 @@
+<%- include("../partials/storeHeader") %>
+
+<div class="container cart-wrap">
+    <div class="breadcrumb"><a href="/">Home</a> / <a href="/cart">Bag</a> / <span>Checkout</span></div>
+    <h1 class="shop-title">Checkout</h1>
+
+    <% if (error) { %><div class="alert alert-error"><%= error %></div><% } %>
+
+    <form action="/orders" method="POST" id="checkoutForm" class="checkout-layout" novalidate>
+        <div>
+            <!-- 1. Delivery address -->
+            <section class="card checkout-section">
+                <div class="section-head">
+                    <h3>1. Delivery address</h3>
+                    <a href="/addresses/add?returnTo=checkout" class="link-btn">+ Add new address</a>
+                </div>
+
+                <% if (addresses.length === 0) { %>
+                    <div class="empty-state" style="padding:24px 0;">
+                        <p>You don't have a saved address yet. Add one to continue.</p>
+                        <a href="/addresses/add?returnTo=checkout" class="btn-block" style="max-width:240px; margin:12px auto 0;">ADD ADDRESS</a>
+                    </div>
+                <% } else { %>
+                    <div class="checkout-addresses">
+                        <% addresses.forEach((addr) => { %>
+                            <% const pinIssue = pinIssues[String(addr._id)]; %>
+                            <label class="checkout-address <%= String(addr._id) === String(selectedId) ? 'selected' : '' %> <%= pinIssue ? 'is-invalid' : '' %>">
+                                <input type="radio" name="addressId" value="<%= addr._id %>" <%= String(addr._id) === String(selectedId) ? 'checked' : '' %> <%= pinIssue ? 'disabled' : '' %>>
+                                <div class="body">
+                                    <div class="top">
+                                        <strong><%= addr.firstName %> <%= addr.lastName %></strong>
+                                        <% if (addr.addressName) { %><span class="chip"><%= addr.addressName %></span><% } %>
+                                        <% if (addr.isDefault) { %><span class="chip chip-default">Default</span><% } %>
+                                    </div>
+                                    <div class="lines">
+                                        <%= addr.addressLine1 %><% if (addr.addressLine2) { %>, <%= addr.addressLine2 %><% } %><br>
+                                        <%= addr.city %>, <%= addr.state %> - <%= addr.pinCode %>, <%= addr.country %><br>
+                                        Phone: <%= addr.phone %>
+                                    </div>
+                                    <% if (pinIssue) { %><p class="error-msg" style="margin:6px 0 0;"><%= pinIssue %>. Edit this address to use it.</p><% } %>
+                                    <div class="actions">
+                                        <a href="/addresses/<%= addr._id %>/edit?returnTo=checkout">Edit</a>
+                                        <% if (!addr.isDefault) { %>
+                                            <button type="button" class="link-btn" data-default-url="/addresses/<%= addr._id %>/default?_method=PATCH&returnTo=checkout">Set as default</button>
+                                        <% } %>
+                                    </div>
+                                </div>
+                            </label>
+                        <% }); %>
+                    </div>
+                <% } %>
+            </section>
+
+            <!-- 2. Items -->
+            <section class="card checkout-section">
+                <div class="section-head"><h3>2. Review items</h3><a href="/cart" class="link-btn">Edit bag</a></div>
+                <% cart.items.forEach((item) => { const p = item.product; %>
+                    <div class="checkout-item">
+                        <img src="<%= p.images[0] %>" alt="<%= p.name %>">
+                        <div class="info">
+                            <a href="/products/<%= p._id %>" class="product-name"><%= p.name %></a>
+                            <div class="muted" style="font-size:12px;">
+                                <%= money(p.salePrice) %><% if (p.discountPercent > 0) { %> <s><%= money(p.price) %></s> &middot; <%= p.discountPercent %>% off<% } %>
+                                &times; <%= item.quantity %>
+                            </div>
+                        </div>
+                        <div class="line-total"><%= money(item.lineTotal) %></div>
+                    </div>
+                <% }); %>
+            </section>
+
+            <!-- 3. Payment -->
+            <section class="card checkout-section">
+                <div class="section-head"><h3>3. Payment method</h3></div>
+                <div class="pay-options" id="payOptions">
+                    <label class="pay-option">
+                        <input type="radio" name="paymentMethod" value="COD" <%= selectedMethod === 'COD' ? 'checked' : '' %>>
+                        <div><strong>Cash on Delivery</strong><small>Pay with cash when your order is delivered.</small></div>
+                    </label>
+                    <label class="pay-option <%= gateways.RAZORPAY ? '' : 'disabled' %>">
+                        <input type="radio" name="paymentMethod" value="RAZORPAY" <%= selectedMethod === 'RAZORPAY' ? 'checked' : '' %> <%= gateways.RAZORPAY ? '' : 'disabled' %>>
+                        <div><strong>Pay online with Razorpay</strong><small><%= gateways.RAZORPAY ? 'Cards, UPI, net banking and wallets. Charged in ' + currencies.RAZORPAY + '.' : 'Not available right now' %></small></div>
+                    </label>
+                    <label class="pay-option <%= gateways.PAYPAL ? '' : 'disabled' %>">
+                        <input type="radio" name="paymentMethod" value="PAYPAL" <%= selectedMethod === 'PAYPAL' ? 'checked' : '' %> <%= gateways.PAYPAL ? '' : 'disabled' %>>
+                        <div><strong>PayPal</strong><small><%= gateways.PAYPAL ? 'You will be taken to PayPal to approve the payment. Charged in ' + currencies.PAYPAL + '.' : 'Not available right now' %></small></div>
+                    </label>
+                    <% const walletEnough = walletBalance >= pricing.total; %>
+                    <label class="pay-option <%= walletEnough ? '' : 'disabled' %>" id="walletOption" data-balance="<%= walletBalance %>">
+                        <input type="radio" name="paymentMethod" value="WALLET" <%= selectedMethod === 'WALLET' && walletEnough ? 'checked' : '' %> <%= walletEnough ? '' : 'disabled' %>>
+                        <div><strong>KIYARA Wallet</strong><small id="walletNote">Balance <%= money(walletBalance) %><%= walletEnough ? '' : ' - not enough for this order' %></small></div>
+                    </label>
+                </div>
+            </section>
+        </div>
+
+        <!-- Price details -->
+        <aside class="cart-summary card">
+            <h3 style="margin:0 0 14px;">Price details</h3>
+
+            <!-- Coupon: only one can be applied at a time -->
+            <div class="coupon-box" id="couponBox">
+                <div class="coupon-applied" id="couponApplied" <%= coupon ? '' : 'hidden' %>>
+                    <div><strong id="appliedCode"><%= coupon ? coupon.code : '' %></strong> applied<br><span class="muted" style="font-size:12px;" id="appliedText"><%= coupon ? 'You save ' + money(coupon.discount) : '' %></span></div>
+                    <button type="button" id="removeCouponBtn">Remove</button>
+                </div>
+                <div id="couponEntry" <%= coupon ? 'hidden' : '' %>>
+                    <div class="coupon-form">
+                        <input type="text" id="couponInput" placeholder="Coupon code" maxlength="20" autocomplete="off">
+                        <button type="button" id="applyCouponBtn">Apply</button>
+                    </div>
+                    <% if (availableCoupons.length) { %>
+                        <div id="couponChips"><% availableCoupons.forEach((c) => { %><span class="coupon-chip" data-code="<%= c.code %>" title="<%= c.description %>"><%= c.code %> &middot; <%= c.label %></span><% }) %></div>
+                    <% } %>
+                </div>
+                <p class="coupon-msg <%= couponError ? 'err' : '' %>" id="couponMsg"><%= couponError || '' %></p>
+            </div>
+
+            <div class="sum-row"><span>Price (<%= cart.itemCount %> item<%= cart.itemCount === 1 ? '' : 's' %>)</span><span><%= money(pricing.mrpTotal) %></span></div>
+            <% if (pricing.discount > 0) { %>
+                <div class="sum-row savings"><span>Discount</span><span>-<%= money(pricing.discount) %></span></div>
+            <% } %>
+            <div class="sum-row"><span>Subtotal</span><span id="sumSubtotal"><%= money(pricing.subtotal) %></span></div>
+
+            <div class="sum-row discount" id="couponRow" <%= pricing.couponDiscount > 0 ? '' : 'hidden' %>><span>Coupon <span id="couponRowCode"><%= coupon ? '(' + coupon.code + ')' : '' %></span></span><span>-<span id="sumCoupon"><%= money(pricing.couponDiscount) %></span></span></div>
+            <% if (pricing.taxRate > 0) { %>
+                <div class="sum-row"><span>Tax (<%= pricing.taxRate %>%)</span><span id="sumTax"><%= money(pricing.tax) %></span></div>
+            <% } %>
+            <div class="sum-row"><span>Shipping</span><span id="sumShipping"><%= pricing.shipping === 0 ? 'Free' : money(pricing.shipping) %></span></div>
+            <div class="sum-row total"><span>Total payable</span><span id="sumTotal"><%= money(pricing.total) %></span></div>
+            <p class="you-save" id="youSave" style="margin:0 0 12px;" <%= (pricing.discount + pricing.couponDiscount) > 0 ? '' : 'hidden' %>>You save <span id="youSaveAmt"><%= money(pricing.discount + pricing.couponDiscount) %></span> on this order</p>
+
+            <p class="error-msg" id="checkoutError"></p>
+            <button type="submit" class="btn-primary checkout-btn" id="placeOrderBtn" style="width:100%; border:none;" <%= addresses.every((a) => pinIssues[String(a._id)]) ? 'disabled' : '' %>>PLACE ORDER</button>
+            <p class="muted" style="font-size:11px; text-align:center; margin:10px 0 0;">Free shipping over $500</p>
+        </aside>
+    </form>
+</div>
+
+<script>
+(function () {
+    const form = document.getElementById("checkoutForm");
+    const btn = document.getElementById("placeOrderBtn");
+    const err = document.getElementById("checkoutError");
+
+    // Highlight the chosen address
+    form.querySelectorAll('input[name="addressId"]').forEach((r) => {
+        r.addEventListener("change", () => {
+            form.querySelectorAll(".checkout-address").forEach((l) => l.classList.remove("selected"));
+            r.closest(".checkout-address").classList.add("selected");
+        });
+    });
+
+    // "Set as default" sends its own small POST (PATCH via ?_method) and returns to checkout
+    form.querySelectorAll("[data-default-url]").forEach((b) => {
+        b.addEventListener("click", (e) => {
+            e.preventDefault();
+            const f = document.createElement("form");
+            f.method = "POST";
+            f.action = b.dataset.defaultUrl;
+            document.body.appendChild(f);
+            f.submit();
+        });
+    });
+
+    // ---- Coupon: apply / remove (one coupon at a time) ----
+    const $ = (id) => document.getElementById(id);
+    const money = (n) => { n = Number(n) || 0; return "$" + n.toLocaleString("en-US", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 }); };
+    const couponMsg = (text, ok) => { $("couponMsg").textContent = text || ""; $("couponMsg").className = "coupon-msg " + (text ? (ok ? "ok" : "err") : ""); };
+
+    const showPricing = (pricing, coupon) => {
+        $("sumSubtotal").textContent = money(pricing.subtotal);
+        $("sumCoupon").textContent = money(pricing.couponDiscount);
+        $("couponRow").hidden = !(pricing.couponDiscount > 0);
+        $("couponRowCode").textContent = coupon ? "(" + coupon.code + ")" : "";
+        if ($("sumTax")) $("sumTax").textContent = money(pricing.tax);
+        $("sumShipping").textContent = pricing.shipping === 0 ? "Free" : money(pricing.shipping);
+        $("sumTotal").textContent = money(pricing.total);
+        const saved = pricing.discount + pricing.couponDiscount;
+        $("youSave").hidden = !(saved > 0);
+        $("youSaveAmt").textContent = money(saved);
+
+        $("couponApplied").hidden = !coupon;
+        $("couponEntry").hidden = !!coupon;
+        if (coupon) { $("appliedCode").textContent = coupon.code; $("appliedText").textContent = "You save " + money(coupon.discount); }
+
+        // wallet payment needs enough balance for the NEW total
+        const wallet = $("walletOption");
+        const enough = Number(wallet.dataset.balance) >= pricing.total;
+        const radio = wallet.querySelector("input");
+        wallet.classList.toggle("disabled", !enough);
+        radio.disabled = !enough;
+        if (!enough && radio.checked) form.querySelector('input[value="COD"]').checked = true;
+        $("walletNote").textContent = "Balance " + money(wallet.dataset.balance) + (enough ? "" : " - not enough for this order");
+    };
+
+    async function applyCoupon(code) {
+        couponMsg("");
+        const data = await KiyaraPay.post("/checkout/coupon", { code });
+        if (!data.success) return couponMsg(data.message || "Could not apply the coupon", false);
+        showPricing(data.pricing, data.coupon);
+        couponMsg(data.message, true);
+    }
+
+    $("applyCouponBtn").addEventListener("click", () => applyCoupon($("couponInput").value));
+    $("couponInput").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); applyCoupon(e.target.value); } });
+    document.querySelectorAll(".coupon-chip").forEach((c) => c.addEventListener("click", () => { $("couponInput").value = c.dataset.code; applyCoupon(c.dataset.code); }));
+    $("removeCouponBtn").addEventListener("click", async () => {
+        const data = await KiyaraPay.post("/checkout/coupon", null, "DELETE");
+        if (data.pricing) showPricing(data.pricing, null); else location.reload();
+        couponMsg("Coupon removed", true);
+    });
+
+    // ---- Place order: COD / wallet finish at once, Razorpay opens its popup, PayPal redirects ----
+    form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        err.textContent = "";
+        const address = form.querySelector('input[name="addressId"]:checked');
+        const method = form.querySelector('input[name="paymentMethod"]:checked');
+        if (!address) { err.textContent = "Please select a delivery address"; return; }
+        if (!method) { err.textContent = "Please choose a payment method"; return; }
+
+        btn.disabled = true;                // one click = one order
+        btn.textContent = method.value === "COD" ? "PLACING ORDER..." : "PROCESSING...";
+        const reset = () => { btn.disabled = false; btn.textContent = "PLACE ORDER"; };
+
+        try {
+            const data = await KiyaraPay.post("/orders", { addressId: address.value, paymentMethod: method.value });
+            if (!data.success) {
+                if (data.redirect) return (window.location.href = data.redirect);
+                err.textContent = data.message || "Could not place your order";
+                return reset();
+            }
+            await KiyaraPay.handle(data, reset);
+        } catch (error) {
+            err.textContent = "Something went wrong. Please try again.";
+            reset();
+        }
+    });
+})();
+</script>
+
+<script src="/js/payment.js"></script>
+
+<%- include("../partials/storeFooter") %>

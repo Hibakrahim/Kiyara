@@ -1,0 +1,72 @@
+<%- include("../partials/storeHeader") %>
+
+<div class="account-layout">
+    <%- include("../partials/accountSidebar", { user, active: "profile" }) %>
+
+    <main class="account-main">
+        <div class="account-eyebrow">Account Overview</div>
+        <h1>Hey <%= user.firstName %></h1>
+        <p style="color:var(--muted); margin-top:-14px; margin-bottom:28px;">
+            &bull; Member since <%= joinedDate %>
+        </p>
+
+        <% if (success) { %>
+            <div class="alert alert-success"><%= success %></div>
+        <% } %>
+
+        <div class="card">
+            <div class="card-header">
+                <h3>
+                    <span class="avatar-circle">
+                        <% if (user.avatar) { %>
+                            <img src="<%= user.avatar %>" alt="<%= user.firstName %>">
+                        <% } else { %>
+                            <%= user.firstName.charAt(0).toUpperCase() %>
+                        <% } %>
+                    </span>
+                    Personal Details
+                </h3>
+                <a href="/profile/edit" class="edit-link">Edit</a>
+            </div>
+
+            <div class="detail-grid">
+                <div class="item">
+                    <div class="label">First Name</div>
+                    <div class="value"><%= user.firstName %></div>
+                </div>
+                <div class="item">
+                    <div class="label">Last Name</div>
+                    <div class="value"><%= user.lastName %></div>
+                </div>
+                <div class="item">
+                    <div class="label">Email Address</div>
+                    <div class="value"><%= user.email %></div>
+                </div>
+                <div class="item">
+                    <div class="label">Phone Number</div>
+                    <div class="value"><%= user.phone || '—' %></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <h3>Default Address</h3>
+                <a href="/addresses" class="edit-link">Manage</a>
+            </div>
+            <% if (defaultAddress) { %>
+                <address style="font-style:normal; line-height:1.7; color:#444; font-size:14px;">
+                    <%= defaultAddress.firstName %> <%= defaultAddress.lastName %><br>
+                    <%= defaultAddress.addressLine1 %><% if (defaultAddress.addressLine2) { %>, <%= defaultAddress.addressLine2 %><% } %><br>
+                    <%= defaultAddress.city %>, <%= defaultAddress.state %> <%= defaultAddress.pinCode %><br>
+                    <%= defaultAddress.country %><br>
+                    Ph: <%= defaultAddress.phone %>
+                </address>
+            <% } else { %>
+                <p style="color:var(--muted); font-size:14px;">You haven't added an address yet.</p>
+            <% } %>
+        </div>
+    </main>
+</div>
+
+<%- include("../partials/storeFooter") %>

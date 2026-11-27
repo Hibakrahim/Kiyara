@@ -1,0 +1,76 @@
+<%- include("../partials/storeHeader") %>
+
+<div class="account-layout">
+    <%- include("../partials/accountSidebar", { user, active: "orders" }) %>
+
+    <main class="account-main">
+        <h1>My Orders</h1>
+
+        <form action="/orders" method="GET" class="order-search">
+            <div class="shop-search">
+                <input type="text" name="search" id="orderSearch" placeholder="Search by order ID or product name" value="<%= search %>" maxlength="60" autocomplete="off">
+                <% if (search) { %><a href="/orders" class="clear-btn show" aria-label="Clear search" style="text-decoration:none;">&times;</a><% } %>
+                <button type="submit" class="search-go">Search</button>
+            </div>
+        </form>
+
+        <% if (orders.length === 0) { %>
+            <div class="empty-state">
+                <h3><%= search ? 'No orders found' : 'No orders yet' %></h3>
+                <p><%= search ? 'No order matches "' + search + '".' : "When you place an order it will show up here." %></p>
+                <% if (search) { %><a href="/orders" class="btn-block" style="max-width:200px; margin:14px auto 0;">CLEAR SEARCH</a>
+                <% } else { %><a href="/products" class="btn-block" style="max-width:200px; margin:14px auto 0;">START SHOPPING</a><% } %>
+            </div>
+        <% } else { %>
+            <% orders.forEach((o) => { %>
+                <div class="order-card">
+                    <div class="order-head">
+                        <div>
+                            <div class="order-id"><%= o.orderId %></div>
+                            <div class="muted" style="font-size:12px;">Placed on <%= new Date(o.createdAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) %></div>
+                        </div>
+                        <% const badge = orderBadge(o); %>
+                        <span class="order-status st-<%= badge.key %>"><%= badge.label %></span>
+                        <% if (o.paymentStatus === 'FAILED' && o.status === 'PENDING') { %><a href="/orders/<%= o.orderId %>/payment-failed" style="color:#b3261e; font-size:12px; font-weight:600; margin-left:8px;">Payment failed - retry</a><% } %>
+                    </div>
+
+                    <div class="order-items">
+                        <% o.items.slice(0, 4).forEach((it) => { const st = qtyState(it); %>
+                            <div class="order-item <%= st.billed === 0 ? 'is-cancelled' : '' %>">
+                                <img src="<%= it.image %>" alt="">
+                                <div>
+                                    <div class="name"><%= it.name %></div>
+                                    <div class="muted" style="font-size:12px;">
+                                        Qty <%= st.ordered %>
+                                        <%= st.cancelled > 0 ? ' · ' + (st.billed === 0 ? 'All cancelled' : st.cancelled + ' cancelled') : '' %>
+                                        <%= st.returnApproved > 0 ? ' · ' + st.returnApproved + ' returned' : '' %>
+                                        <%= st.returnPending > 0 ? ' · ' + st.returnPending + ' return pending' : '' %>
+                                    </div>
+                                </div>
+                            </div>
+                        <% }); %>
+                        <% if (o.items.length > 4) { %><div class="muted" style="font-size:12px;">+ <%= o.items.length - 4 %> more item<%= o.items.length - 4 === 1 ? '' : 's' %></div><% } %>
+                    </div>
+
+                    <div class="order-foot">
+                        <div><span class="muted" style="font-size:12px;">Total</span> <strong><%= money(o.total) %></strong></div>
+                        <a href="/orders/<%= o.orderId %>" class="btn-card" style="display:inline-flex; align-items:center; justify-content:center; width:150px;">VIEW DETAILS</a>
+                    </div>
+                </div>
+            <% }); %>
+
+            <% if (totalPages > 1) { %>
+                <div class="pagination">
+                    <% const q = search ? '&search=' + encodeURIComponent(search) : ''; %>
+                    <a class="<%= currentPage <= 1 ? 'disabled' : '' %>" href="/orders?page=<%= currentPage - 1 %><%= q %>">&laquo;</a>
+                    <% for (let i = 1; i <= totalPages; i++) { %>
+                        <a class="<%= i === currentPage ? 'current' : '' %>" href="/orders?page=<%= i %><%= q %>"><%= i %></a>
+                    <% } %>
+                    <a class="<%= currentPage >= totalPages ? 'disabled' : '' %>" href="/orders?page=<%= currentPage + 1 %><%= q %>">&raquo;</a>
+                </div>
+            <% } %>
+        <% } %>
+    </main>
+</div>
+
+<%- include("../partials/storeFooter") %>

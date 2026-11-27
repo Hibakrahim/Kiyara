@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Login</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body class="admin-body">
+
+<div class="admin-login-wrap">
+    <div class="admin-login-card">
+        <h2>KIYARA</h2>
+        <div class="subtitle">Admin Dashboard Login</div>
+
+        <% if (error) { %>
+            <div class="alert alert-error"><%= error %></div>
+        <% } %>
+
+        <form action="/admin/login" method="POST" novalidate>
+            <div class="field">
+                <label>Email</label>
+                <input type="email" name="email" placeholder="Admin email">
+            </div>
+            <div class="field">
+                <label>Password</label>
+                <div class="password-wrap">
+                    <input type="password" name="password" placeholder="Password">
+                    <button type="button" class="toggle-password" style="color:#9fb0a6;">&#128065;</button>
+                </div>
+            </div>
+            <button type="submit" class="btn-primary">LOG IN</button>
+        </form>
+    </div>
+</div>
+
+<script>
+document.querySelectorAll(".toggle-password").forEach((btn) => {
+    btn.addEventListener("click", () => {
+        const input = btn.previousElementSibling;
+        input.type = input.type === "password" ? "text" : "password";
+    });
+});
+</script>
+</body>
+</html>

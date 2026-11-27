@@ -1,0 +1,14 @@
+<% if (totalPages > 1) { %>
+    <div class="pagination">
+        <a class="page-link <%= currentPage <= 1 ? 'disabled' : '' %>" data-page="<%= currentPage - 1 %>"
+            href="<%= baseUrl %>?page=<%= currentPage - 1 %><%= extra || '' %>">&laquo;</a>
+
+        <% for (let i = 1; i <= totalPages; i++) { %>
+            <a class="page-link <%= i === currentPage ? 'current' : '' %>" data-page="<%= i %>"
+                href="<%= baseUrl %>?page=<%= i %><%= extra || '' %>"><%= i %></a>
+        <% } %>
+
+        <a class="page-link <%= currentPage >= totalPages ? 'disabled' : '' %>" data-page="<%= currentPage + 1 %>"
+            href="<%= baseUrl %>?page=<%= currentPage + 1 %><%= extra || '' %>">&raquo;</a>
+    </div>
+<% } %>

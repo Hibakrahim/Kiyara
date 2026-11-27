@@ -1,0 +1,119 @@
+<%- include("../partials/storeHeader") %>
+
+<div class="account-layout">
+    <%- include("../partials/accountSidebar", { user, active: "settings" }) %>
+
+    <main class="account-main">
+        <h1>Change Email</h1>
+
+        <div class="card" style="max-width:480px;">
+            <% if (errors && errors.general) { %>
+                <div class="alert alert-error"><%= errors.general %></div>
+            <% } %>
+
+            <% if (step === "request") { %>
+                <p style="color:var(--muted); font-size:14px; margin-top:0;">
+                    Current email: <strong><%= user.email %></strong>
+                </p>
+                <form action="/profile/change-email" method="POST" novalidate>
+                    <div class="field <%= errors && errors.newEmail ? 'error' : '' %>">
+                        <label>New Email Address</label>
+                        <input type="email" name="newEmail" placeholder="New email address">
+                        <p class="error-msg"><%= (errors && errors.newEmail) || '' %></p>
+                    </div>
+                    <div class="field <%= errors && errors.password ? 'error' : '' %>">
+                        <label>Current Password</label>
+                        <div class="password-wrap">
+                            <input type="password" name="password" placeholder="Confirm it's you" autocomplete="current-password">
+                            <button type="button" class="toggle-password">&#128065;</button>
+                        </div>
+                        <p class="error-msg"><%= (errors && errors.password) || '' %></p>
+                    </div>
+                    <button type="submit" class="btn-primary" style="max-width:220px;">SEND CODE</button>
+                </form>
+            <% } else { %>
+                <p style="color:var(--muted); font-size:14px; margin-top:0;">
+                    Enter the 4-digit code sent to <strong><%= newEmail %></strong>
+                </p>
+                <form action="/profile/change-email/verify" method="POST" id="verifyForm" novalidate>
+                    <div class="field <%= errors && errors.otp ? 'error' : '' %>">
+                        <label>Verification Code</label>
+                        <input type="text" name="otp" maxlength="4" inputmode="numeric" placeholder="0000">
+                        <p class="error-msg"><%= (errors && errors.otp) || '' %></p>
+                    </div>
+                    <button type="submit" class="btn-primary" style="max-width:220px;">VERIFY &amp; UPDATE</button>
+                </form>
+
+                <div class="otp-timer" id="otpTimerWrap" style="margin-top:16px;">
+                    Resend code in <span id="otpCountdown"><%= resendSeconds %></span>s
+                </div>
+                <div class="otp-timer" id="otpResendWrap" style="display:none;">
+                    Didn't get the code? <button type="button" id="resendBtn">Resend OTP</button>
+                </div>
+                <p class="error-msg" id="resendMsg" style="text-align:center;"></p>
+
+                <script>
+                (function () {
+                    let seconds = <%= resendSeconds %>;
+                    const countdownEl = document.getElementById("otpCountdown");
+                    const timerWrap = document.getElementById("otpTimerWrap");
+                    const resendWrap = document.getElementById("otpResendWrap");
+                    const resendBtn = document.getElementById("resendBtn");
+                    const resendMsg = document.getElementById("resendMsg");
+
+                    function startCountdown() {
+                        const tick = setInterval(() => {
+                            seconds -= 1;
+                            countdownEl.textContent = seconds;
+                            if (seconds <= 0) {
+                                clearInterval(tick);
+                                timerWrap.style.display = "none";
+                                resendWrap.style.display = "block";
+                            }
+                        }, 1000);
+                    }
+                    if (seconds <= 0) {
+                        timerWrap.style.display = "none";
+                        resendWrap.style.display = "block";
+                    } else {
+                        startCountdown();
+                    }
+
+                    resendBtn.addEventListener("click", async () => {
+                        resendBtn.disabled = true;
+                        try {
+                            const res = await fetch("/profile/change-email/resend", { method: "POST" });
+                            const data = await res.json();
+                            resendMsg.style.color = data.success ? "#23703a" : "var(--error)";
+                            resendMsg.textContent = data.message;
+                            if (data.success) {
+                                seconds = 60;
+                                countdownEl.textContent = seconds;
+                                resendWrap.style.display = "none";
+                                timerWrap.style.display = "block";
+                                startCountdown();
+                            }
+                        } catch (e) {
+                            resendMsg.style.color = "var(--error)";
+                            resendMsg.textContent = "Failed to resend code.";
+                        } finally {
+                            resendBtn.disabled = false;
+                        }
+                    });
+                })();
+                </script>
+            <% } %>
+        </div>
+    </main>
+</div>
+
+<script>
+document.querySelectorAll(".toggle-password").forEach((btn) => {
+    btn.addEventListener("click", () => {
+        const input = btn.previousElementSibling;
+        input.type = input.type === "password" ? "text" : "password";
+    });
+});
+</script>
+
+<%- include("../partials/storeFooter") %>

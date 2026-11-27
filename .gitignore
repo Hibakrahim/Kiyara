@@ -1,0 +1,4 @@
+node_modules/
+.env
+# Images live on Cloudinary now; this only matters for legacy files before running `npm run migrate-images`
+public/uploads/

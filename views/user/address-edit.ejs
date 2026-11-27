@@ -1,0 +1,93 @@
+<%- include("../partials/storeHeader") %>
+
+<div class="account-layout">
+    <%- include("../partials/accountSidebar", { user, active: "addresses" }) %>
+
+    <main class="account-main">
+        <div class="breadcrumb"><a href="/addresses">Addresses</a> / <%= isEdit ? "Edit Address" : "Add New Address" %></div>
+        <h1><%= isEdit ? "Edit Address" : "Add New Address" %></h1>
+
+        <div class="card" style="max-width:640px;">
+            <% if (errors && errors.general) { %>
+                <div class="alert alert-error"><%= errors.general %></div>
+            <% } %>
+
+            <form id="addressForm" action="<%= isEdit ? `/addresses/${address._id}?_method=PUT` + (returnTo ? '&returnTo=' + returnTo : '') : '/addresses' + (returnTo ? '?returnTo=' + returnTo : '') %>" method="POST" novalidate>
+                <div class="field two-col">
+                    <div class="<%= errors.firstName ? 'error' : '' %>">
+                        <label>First Name *</label>
+                        <input type="text" name="firstName" placeholder="First Name" value="<%= address.firstName || '' %>">
+                        <p class="error-msg"><%= errors.firstName || '' %></p>
+                    </div>
+                    <div class="<%= errors.lastName ? 'error' : '' %>">
+                        <label>Last Name *</label>
+                        <input type="text" name="lastName" placeholder="Last Name" value="<%= address.lastName || '' %>">
+                        <p class="error-msg"><%= errors.lastName || '' %></p>
+                    </div>
+                </div>
+
+                <div class="field <%= errors.pinCode ? 'error' : '' %>">
+                    <label>Pin Code *</label>
+                    <input type="text" name="pinCode" id="pinCode" placeholder="6-digit pin code" value="<%= address.pinCode || '' %>"
+                        inputmode="numeric" maxlength="6" autocomplete="postal-code" pattern="[1-9][0-9]{5}">
+                    <p class="error-msg" id="pinCodeError"><%= errors.pinCode || '' %></p>
+                </div>
+
+                <div class="field <%= errors.addressLine1 ? 'error' : '' %>">
+                    <label>Address Line 1 *</label>
+                    <input type="text" name="addressLine1" placeholder="Address Line 1" value="<%= address.addressLine1 || '' %>">
+                    <p class="error-msg"><%= errors.addressLine1 || '' %></p>
+                </div>
+
+                <div class="field">
+                    <label>Address Line 2</label>
+                    <input type="text" name="addressLine2" placeholder="Address Line 2" value="<%= address.addressLine2 || '' %>">
+                </div>
+
+                <div class="field two-col">
+                    <div class="<%= errors.city ? 'error' : '' %>">
+                        <label>City *</label>
+                        <input type="text" name="city" placeholder="City" value="<%= address.city || '' %>">
+                        <p class="error-msg"><%= errors.city || '' %></p>
+                    </div>
+                    <div class="<%= errors.state ? 'error' : '' %>">
+                        <label>State *</label>
+                        <input type="text" name="state" placeholder="State" value="<%= address.state || 'Kerala' %>">
+                        <p class="error-msg"><%= errors.state || '' %></p>
+                    </div>
+                </div>
+
+                <div class="field <%= errors.country ? 'error' : '' %>">
+                    <label>Country *</label>
+                    <input type="text" name="country" placeholder="Country" value="<%= address.country || 'India' %>">
+                    <p class="error-msg"><%= errors.country || '' %></p>
+                </div>
+
+                <hr style="border:none; border-top:1px solid var(--border); margin:24px 0;">
+                <p style="font-size:12px; letter-spacing:1px; text-transform:uppercase; color:var(--muted); margin-bottom:16px;">Enter Contact Info</p>
+
+                <div class="field two-col" style="align-items:end;">
+                    <div class="<%= errors.phone ? 'error' : '' %>">
+                        <label>Phone Number *</label>
+                        <input type="text" name="phone" placeholder="Phone number" value="<%= address.phone || '' %>">
+                        <p class="error-msg"><%= errors.phone || '' %></p>
+                    </div>
+                    <div style="display:flex; align-items:center; gap:8px; padding-bottom:14px;">
+                        <input type="checkbox" name="isDefault" id="isDefault" style="width:auto;" <%= address.isDefault ? 'checked' : '' %>>
+                        <label for="isDefault" style="margin:0; text-transform:none; font-weight:400; letter-spacing:0;">Set as default</label>
+                    </div>
+                </div>
+
+                <div class="field">
+                    <label>Address Name</label>
+                    <input type="text" name="addressName" placeholder="e.g. Home, Office" value="<%= address.addressName || '' %>">
+                </div>
+
+                <button type="submit" class="btn-block" style="border:none; margin-top:10px;"><%= isEdit ? "SAVE ADDRESS" : "SAVE ADDRESS" %></button>
+            </form>
+        </div>
+    </main>
+</div>
+
+<script src="/js/addressForm.js"></script>
+<%- include("../partials/storeFooter") %>

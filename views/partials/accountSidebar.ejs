@@ -1,0 +1,45 @@
+<aside class="account-sidebar">
+    <div class="welcome">Welcome back,</div>
+    <h2 class="member-name"><%= user.firstName %></h2>
+    <div class="member-badge">Exclusive Member</div>
+
+    <nav>
+        <a href="/profile" class="<%= active === 'profile' ? 'active' : '' %>">Profile</a>
+        <a href="/orders" class="<%= active === 'orders' ? 'active' : '' %>">My Orders</a>
+        <a href="/wishlist" class="<%= active === 'wishlist' ? 'active' : '' %>">Wishlist</a>
+        <a href="/addresses" class="<%= active === 'addresses' ? 'active' : '' %>">Addresses</a>
+        <a href="/wallet" class="<%= active === 'wallet' ? 'active' : '' %>">Wallet</a>
+        <a href="#" title="Coming soon" style="color:#c3c0b5;">My Coupons</a>
+        <a href="/profile/account-settings" class="<%= active === 'settings' ? 'active' : '' %>">Account Settings</a>
+    </nav>
+
+    <a href="#" class="logout" id="logoutLink">Logout</a>
+</aside>
+
+<div class="modal-overlay" id="logoutModal">
+    <div class="confirm-modal">
+        <h4 style="margin:0 0 4px;">Log out?</h4>
+        <p>You'll need to sign in again to access your account.</p>
+        <div class="row">
+            <button type="button" id="cancelLogout">Cancel</button>
+            <form action="/logout" method="POST" style="display:flex; flex:1; margin:0;">
+                <button type="submit" class="danger" style="width:100%;">Log out</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    const logoutLink = document.getElementById("logoutLink");
+    const modal = document.getElementById("logoutModal");
+    const cancelBtn = document.getElementById("cancelLogout");
+    if (!logoutLink || !modal) return;
+    logoutLink.addEventListener("click", (e) => {
+        e.preventDefault();
+        modal.classList.add("open");
+    });
+    cancelBtn.addEventListener("click", () => modal.classList.remove("open"));
+    modal.addEventListener("click", (e) => { if (e.target === modal) modal.classList.remove("open"); });
+})();
+</script>

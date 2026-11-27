@@ -1,0 +1,37 @@
+<%- include("../partials/storeHeader") %>
+
+<div class="container pdp is-unavailable">
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+        <a href="/">Home</a> / <a href="/products">Shop</a> / <span><%= product ? product.name : 'Unavailable' %></span>
+    </nav>
+
+    <div class="pdp-unavailable-banner" role="alert">
+        <strong>This product is unavailable</strong>
+        <%= message %>
+    </div>
+
+    <% if (product) { %>
+        <div class="pdp-grid">
+            <div class="gallery">
+                <div class="zoom-wrap" style="cursor:default;">
+                    <% if (product.images && product.images[0]) { %><img src="<%= product.images[0] %>" alt="<%= product.name %>"><% } %>
+                    <span class="tag tag-unavailable">Unavailable</span>
+                </div>
+            </div>
+            <div class="pdp-info">
+                <h1 class="pdp-title" style="color:var(--muted);"><%= product.name %></h1>
+                <p class="muted">You can't buy or wishlist this piece right now. If it comes back, it will show up in the shop again.</p>
+                <div class="pdp-actions">
+                    <a href="/products" class="btn-primary" style="display:inline-flex; align-items:center; justify-content:center;">CONTINUE SHOPPING</a>
+                </div>
+            </div>
+        </div>
+    <% } else { %>
+        <div class="empty-state">
+            <p>We couldn't find that product.</p>
+            <a href="/products" class="btn-block" style="max-width:220px; margin:16px auto 0;">CONTINUE SHOPPING</a>
+        </div>
+    <% } %>
+</div>
+
+<%- include("../partials/storeFooter") %>

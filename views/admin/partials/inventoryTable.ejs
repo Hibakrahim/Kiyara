@@ -1,0 +1,55 @@
+<div class="stat-cards">
+    <div class="stat-card"><span>Total units in stock</span><strong><%= summary.totalUnits.toLocaleString('en-US') %></strong></div>
+    <div class="stat-card warn"><span>Low stock (&le; <%= lowThreshold %>)</span><strong><%= summary.lowStock %></strong></div>
+    <div class="stat-card bad"><span>Out of stock</span><strong><%= summary.outOfStock %></strong></div>
+</div>
+
+<table class="admin-table">
+    <thead>
+        <tr>
+            <th style="width:70px;">Image</th>
+            <th>Product</th>
+            <th>Category</th>
+            <th>Stock</th>
+            <th>Level</th>
+            <th style="width:230px;">Update stock</th>
+        </tr>
+    </thead>
+    <tbody>
+        <% if (!products || products.length === 0) { %>
+            <tr><td colspan="6" style="text-align:center; color:var(--muted); padding:40px;">
+                <%= (search || stock) ? 'No products match your search or filter.' : 'No products yet.' %>
+            </td></tr>
+        <% } else { %>
+            <% products.forEach((p) => { %>
+                <tr data-id="<%= p._id %>">
+                    <td><img class="thumb" src="<%= p.images[0] %>" alt=""></td>
+                    <td><strong><%= p.name %></strong><% if (p.brand) { %><div class="muted" style="font-size:12px;"><%= p.brand %></div><% } %></td>
+                    <td><%= p.category ? p.category.name : '—' %></td>
+                    <td><strong><%= p.stock %></strong></td>
+                    <td>
+                        <% if (p.stock === 0) { %><span class="status-pill blocked">Out of stock</span>
+                        <% } else if (p.stock <= lowThreshold) { %><span class="status-pill low">Low stock</span>
+                        <% } else { %><span class="status-pill active">In stock</span><% } %>
+                    </td>
+                    <td>
+                        <div class="row-actions">
+                            <input type="number" class="stock-input" min="0" max="100000" step="1" value="<%= p.stock %>" aria-label="New stock for <%= p.name %>">
+                            <button type="button" class="action-btn unblock" data-save-stock>Save</button>
+                        </div>
+                    </td>
+                </tr>
+            <% }); %>
+        <% } %>
+    </tbody>
+</table>
+
+<%
+    let extra = "";
+    if (search) extra += "&search=" + encodeURIComponent(search);
+    if (stock) extra += "&stock=" + encodeURIComponent(stock);
+    if (sort && sort !== "stock_asc") extra += "&sort=" + encodeURIComponent(sort);
+%>
+<%- include("pagination", { baseUrl: "/admin/inventory", extra }) %>
+
+<p style="text-align:center; color:var(--muted); font-size:12px; margin-top:14px;"><%= totalProducts %> product<%= totalProducts === 1 ? '' : 's' %></p>

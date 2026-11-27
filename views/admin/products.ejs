@@ -1,0 +1,79 @@
+<%- include("partials/adminHeader", { pageTitle: "Product Management", active: "products" }) %>
+
+<div class="admin-toolbar">
+    <div style="display:flex; gap:12px; flex:1;">
+        <div class="admin-search">
+            <input type="text" id="searchInput" placeholder="Search by product name or brand" value="<%= search %>" autocomplete="off">
+            <button type="button" class="clear-btn <%= search ? 'show' : '' %>" id="clearSearch" aria-label="Clear search">&times;</button>
+        </div>
+        <select name="view" data-list-filter style="height:42px; border:1px solid var(--border); border-radius:4px; padding:0 12px;">
+            <option value="active" <%= !deleted ? 'selected' : '' %>>Active products</option>
+            <option value="deleted" <%= deleted ? 'selected' : '' %>>Deleted products</option>
+        </select>
+        <select name="category" data-list-filter style="height:42px; border:1px solid var(--border); border-radius:4px; padding:0 12px;">
+            <option value="all">All Categories</option>
+            <% categories.forEach((c) => { %>
+                <option value="<%= c._id %>" <%= String(category) === String(c._id) ? 'selected' : '' %>><%= c.name %></option>
+            <% }); %>
+        </select>
+    </div>
+    <a href="/admin/products/add" class="btn-admin">+ Add Product</a>
+</div>
+
+<div id="listContainer" data-url="/admin/products" data-page="<%= currentPage %>">
+    <%- include("partials/productTable") %>
+</div>
+
+<%- include("partials/adminFooter") %>
+
+<script>
+(function () {
+    const container = document.getElementById("listContainer");
+
+    container.addEventListener("click", async (e) => {
+        const btn = e.target.closest("[data-action]");
+        if (!btn) return;
+        const id = btn.dataset.id;
+
+        if (btn.dataset.action === "toggle") {
+            const listed = btn.dataset.listed === "true";
+            const ok = await confirmAction({
+                title: (listed ? "Unlist " : "List ") + btn.dataset.name + "?",
+                body: listed ? "It will be hidden from the store and cannot be bought." : "It will be visible in the store again.",
+                confirmText: listed ? "Unlist" : "List",
+                danger: listed,
+            });
+            if (!ok) return;
+            const result = await adminFetch("/admin/products/" + id + "/listing", { method: "PATCH" });
+            result.success ? (adminToast(result.message), KiyaraList.reload()) : adminToast(result.message, "error");
+            return;
+        }
+
+        if (btn.dataset.action === "delete") {
+            const ok = await confirmAction({
+                title: "Delete " + btn.dataset.name + "?",
+                body: "The product will be removed from the store (soft delete).",
+                confirmText: "Delete",
+            });
+            if (!ok) return;
+            const result = await adminFetch("/admin/products/" + id, { method: "DELETE" });
+            result.success ? (adminToast(result.message), KiyaraList.reload()) : adminToast(result.message, "error");
+            return;
+        }
+
+        if (btn.dataset.action === "restore") {
+            const ok = await confirmAction({
+                title: "Restore " + btn.dataset.name + "?",
+                body: "The product will return to the Active list.",
+                confirmText: "Restore",
+                danger: false,
+            });
+            if (!ok) return;
+            const result = await adminFetch("/admin/products/" + id + "/restore", { method: "PATCH" });
+            result.success ? (adminToast(result.message), KiyaraList.reload()) : adminToast(result.message, "error");
+        }
+    });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,76 @@
+<%- include("../partials/storeHeader") %>
+
+<div class="account-layout">
+    <%- include("../partials/accountSidebar", { user, active: "wallet" }) %>
+
+    <main class="account-main">
+        <h1>My Wallet</h1>
+
+        <div class="wallet-balance">
+            <span>Available balance</span>
+            <strong><%= money(balance) %></strong>
+            <p>Refunds for cancelled and returned orders land here. Use it to pay for your next order at checkout.</p>
+        </div>
+
+        <h3 class="wallet-heading">Invite friends</h3>
+        <div class="wallet-invite">
+            <% if (referralOffer) { %>
+                <p>
+                    <% if (referralOffer.referrerReward > 0) { %>You get <strong><%= money(referralOffer.referrerReward) %></strong> <% } %>
+                    <% if (referralOffer.referrerReward > 0 && referralOffer.refereeReward > 0) { %>and your friend gets <strong><%= money(referralOffer.refereeReward) %></strong> <% } else if (referralOffer.refereeReward > 0) { %>Your friend gets <strong><%= money(referralOffer.refereeReward) %></strong> <% } %>
+                    in wallet credit when they join.
+                </p>
+            <% } else { %>
+                <p class="muted">Share your code or link with friends. There is no reward running right now.</p>
+            <% } %>
+            <div class="invite-row">
+                <label>Your referral code</label>
+                <div class="copy-box"><input type="text" id="refCode" value="<%= referralCode %>" readonly><button type="button" class="copy-btn" data-copy="refCode">Copy</button></div>
+            </div>
+            <div class="invite-row">
+                <label>Your invite link</label>
+                <div class="copy-box"><input type="text" id="refLink" value="<%= inviteLink %>" readonly><button type="button" class="copy-btn" data-copy="refLink">Copy</button></div>
+            </div>
+        </div>
+
+        <h3 class="wallet-heading">Transactions</h3>
+        <% if (transactions.length === 0) { %>
+            <div class="empty-state"><h3>No transactions yet</h3><p>Your refunds, rewards and wallet payments will be listed here.</p></div>
+        <% } else { %>
+            <% const reasonText = { ORDER_CANCELLED: "Order cancelled", RETURN_APPROVED: "Return refund", PAYMENT: "Order payment", REFERRAL_REWARD: "Referral reward", ADJUSTMENT: "Adjustment" }; %>
+            <table class="wallet-table">
+                <thead><tr><th>Date</th><th>Details</th><th>Amount</th><th>Balance</th></tr></thead>
+                <tbody>
+                <% transactions.forEach((t) => { %>
+                    <tr>
+                        <td><%= new Date(t.createdAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) %></td>
+                        <td><strong><%= reasonText[t.reason] || t.reason %></strong><br><span class="muted" style="font-size:12px;"><%= t.description %></span></td>
+                        <td class="<%= t.type === 'CREDIT' ? 'wallet-credit' : 'wallet-debit' %>"><%= t.type === 'CREDIT' ? '+' : '-' %><%= money(t.amount) %></td>
+                        <td><%= t.balanceAfter === null ? '-' : money(t.balanceAfter) %></td>
+                    </tr>
+                <% }) %>
+                </tbody>
+            </table>
+
+            <% if (totalPages > 1) { %>
+                <div class="pagination">
+                    <% for (let p = 1; p <= totalPages; p++) { %>
+                        <a href="/wallet?page=<%= p %>" class="<%= p === currentPage ? 'active' : '' %>"><%= p %></a>
+                    <% } %>
+                </div>
+            <% } %>
+        <% } %>
+    </main>
+</div>
+
+<script>
+document.querySelectorAll("[data-copy]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+        const input = document.getElementById(btn.dataset.copy);
+        try { await navigator.clipboard.writeText(input.value); } catch (e) { input.select(); document.execCommand("copy"); }
+        const old = btn.textContent; btn.textContent = "Copied"; setTimeout(() => (btn.textContent = old), 1500);
+    });
+});
+</script>
+
+<%- include("../partials/storeFooter") %>

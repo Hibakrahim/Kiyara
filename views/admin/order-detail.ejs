@@ -1,0 +1,245 @@
+<%- include("partials/adminHeader", { pageTitle: "Order " + order.orderId, active: "orders" }) %>
+<%
+    const fmtDate = (d) => new Date(d).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+    const badge = orderBadge(order);
+    // every return request of the order, flattened, newest first
+    const returnRequests = [];
+    order.items.forEach((it) => (it.returns || []).forEach((r) => returnRequests.push({ item: it, r })));
+    returnRequests.sort((a, b) => new Date(b.r.requestedAt) - new Date(a.r.requestedAt));
+    const pendingReturns = returnRequests.filter((x) => x.r.status === 'REQUESTED').length;
+    const money2 = (n) => '$' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+%>
+
+<div class="breadcrumb"><a href="/admin/orders">Orders</a> / <%= order.orderId %></div>
+
+<div class="card" id="adminOrder" data-order-id="<%= order.orderId %>">
+    <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:20px; flex-wrap:wrap;">
+        <div>
+            <h2 style="margin:0 0 4px; font-family:Georgia,serif; font-weight:400;"><%= order.orderId %></h2>
+            <div class="muted" style="font-size:13px;">
+                Placed <%= new Date(order.createdAt).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) %>
+                &middot; <%= ({ COD: "Cash on Delivery", RAZORPAY: "Razorpay", PAYPAL: "PayPal", WALLET: "KIYARA Wallet" })[order.paymentMethod] %> (<%= order.paymentStatus === 'PAID' ? 'Paid' : order.paymentStatus === 'FAILED' ? 'Payment failed' : 'Payment pending' %>)<% if (order.gatewayPaymentId && order.paymentMethod !== 'WALLET') { %> &middot; Txn <%= order.gatewayPaymentId %><% } %>
+            </div>
+        </div>
+        <span class="order-status st-<%= badge.key %>"><%= badge.label %></span>
+    </div>
+
+    <!-- Change status -->
+    <div class="status-box">
+        <label>Update order status</label>
+        <% if (allowedStatuses.length) { %>
+            <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                <select id="statusSelect" class="admin-select">
+                    <% allowedStatuses.forEach((s) => { %><option value="<%= s %>"><%= STATUS_LABELS[s] %></option><% }); %>
+                </select>
+                <button type="button" class="btn-admin" id="updateStatusBtn">Update status</button>
+            </div>
+            <p class="muted" style="font-size:12px; margin:8px 0 0;">Status only moves forward. Cancelling puts the items back into stock.</p>
+        <% } else { %>
+            <p class="muted" style="margin:0;">This order is <%= STATUS_LABELS[order.status].toLowerCase() %>, so its status can't be changed any further.</p>
+        <% } %>
+    </div>
+
+    <% if (order.status === 'CANCELLED' && order.cancelReason) { %>
+        <div class="alert alert-error" style="margin-top:16px;">Cancelled: <%= order.cancelReason %></div>
+    <% } %>
+    <% if (order.status === 'RETURN_REQUESTED') { %>
+        <div class="alert alert-error" style="margin-top:16px; background:#fff4de; color:#8a5a00; border-color:#f0dcae;">
+            Return requested on <%= new Date(order.returnRequestedAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) %>. Reason: <%= order.returnReason %>
+        </div>
+    <% } %>
+</div>
+
+<div class="detail-grid" style="margin-top:20px;">
+    <div class="card">
+        <h4 class="box-title">Customer</h4>
+        <strong><%= order.customerName %></strong>
+        <p style="margin:6px 0 0; line-height:1.7; font-size:14px;">
+            <%= order.customerEmail %><br>
+            <%= order.customerPhone || '—' %>
+        </p>
+    </div>
+    <div class="card">
+        <h4 class="box-title">Delivery address</h4>
+        <strong><%= order.address.name %></strong>
+        <p style="margin:6px 0 0; line-height:1.7; font-size:14px;">
+            <%= order.address.addressLine1 %><% if (order.address.addressLine2) { %>, <%= order.address.addressLine2 %><% } %><br>
+            <%= order.address.city %>, <%= order.address.state %> - <%= order.address.pinCode %>, <%= order.address.country %><br>
+            Phone: <%= order.address.phone %>
+        </p>
+    </div>
+</div>
+
+<table class="admin-table" style="margin-top:20px;">
+    <thead><tr><th style="width:70px;">Image</th><th>Product</th><th>Unit price</th><th>Ordered</th><th>Cancelled</th><th>Returned</th><th>Amount</th></tr></thead>
+    <tbody>
+        <% order.items.forEach((it) => { const st = qtyState(it); %>
+            <tr>
+                <td><img class="thumb" src="<%= it.image %>" alt=""></td>
+                <td><strong><%= it.name %></strong><% if (it.brand) { %><div class="muted" style="font-size:12px;"><%= it.brand %></div><% } %></td>
+                <td><%= money2(it.price) %></td>
+                <td><%= st.ordered %></td>
+                <td>
+                    <% if (st.cancelled > 0) { %><span class="status-pill blocked"><%= st.cancelled %> cancelled</span>
+                        <% (it.cancellations || []).forEach((c) => { if (c.reason) { %><div class="muted" style="font-size:11px; margin-top:4px;"><%= c.quantity %>: <%= c.reason %></div><% } }); %>
+                    <% } else { %>&mdash;<% } %>
+                </td>
+                <td>
+                    <% if (st.returnApproved > 0) { %><span class="status-pill active"><%= st.returnApproved %> returned</span><% } %>
+                    <% if (st.returnPending > 0) { %><span class="status-pill" style="background:#fff4de; color:#8a5a00;"><%= st.returnPending %> pending</span><% } %>
+                    <% if (st.returnRejected > 0) { %><span class="status-pill" style="background:#eee; color:#666;"><%= st.returnRejected %> rejected</span><% } %>
+                    <% if (!st.returnApproved && !st.returnPending && !st.returnRejected) { %>&mdash;<% } %>
+                </td>
+                <td><%= money2(it.price * st.billed) %></td>
+            </tr>
+        <% }); %>
+    </tbody>
+</table>
+
+<!-- Return requests: the admin approves or rejects each one -->
+<% if (returnRequests.length) { %>
+    <div class="card" style="margin-top:20px;" id="returnRequests">
+        <h4 class="box-title">Return requests<% if (pendingReturns) { %> <span class="status-pill" style="background:#fff4de; color:#8a5a00;"><%= pendingReturns %> waiting</span><% } %></h4>
+        <table class="admin-table">
+            <thead><tr><th>Product</th><th>Qty</th><th>Customer's reason</th><th>Requested</th><th>Status</th><th style="width:190px;">Decision</th></tr></thead>
+            <tbody>
+                <% returnRequests.forEach(({ item, r }) => { %>
+                    <tr>
+                        <td><strong><%= item.name %></strong></td>
+                        <td><%= r.quantity %> of <%= item.quantity %></td>
+                        <td style="max-width:260px;"><%= r.reason %></td>
+                        <td><%= fmtDate(r.requestedAt) %></td>
+                        <td>
+                            <% if (r.status === 'REQUESTED') { %><span class="status-pill" style="background:#fff4de; color:#8a5a00;">Waiting</span>
+                            <% } else if (r.status === 'APPROVED') { %><span class="status-pill active">Approved</span><div class="muted" style="font-size:11px; margin-top:4px;">Refund <%= money2(r.refundAmount) %></div>
+                            <% } else { %><span class="status-pill blocked">Rejected</span><% } %>
+                            <% if (r.adminNote) { %><div class="muted" style="font-size:11px; margin-top:4px;"><%= r.adminNote %></div><% } %>
+                        </td>
+                        <td>
+                            <% if (r.status === 'REQUESTED') { %>
+                                <button type="button" class="action-btn unblock" data-decide="APPROVED" data-item="<%= item._id %>" data-return="<%= r._id %>" data-name="<%= item.name %>" data-qty="<%= r.quantity %>">Approve</button>
+                                <button type="button" class="action-btn block" data-decide="REJECTED" data-item="<%= item._id %>" data-return="<%= r._id %>" data-name="<%= item.name %>" data-qty="<%= r.quantity %>">Reject</button>
+                            <% } else { %><span class="muted" style="font-size:12px;"><%= r.decidedAt ? fmtDate(r.decidedAt) : '' %></span><% } %>
+                        </td>
+                    </tr>
+                <% }); %>
+            </tbody>
+        </table>
+        <p class="muted" style="font-size:12px; margin:10px 0 0;">Approving a return puts those units back into stock and refunds the customer's wallet right away (what was paid for those units after offers and coupon, plus tax). A rejected request is final.</p>
+    </div>
+<% } %>
+
+<div class="card" style="max-width:380px; margin:20px 0 0 auto;">
+    <h4 class="box-title">Price details</h4>
+    <div class="sum-row"><span>Price</span><span>$<%= order.mrpTotal.toLocaleString('en-US', { minimumFractionDigits: 2 }) %></span></div>
+    <% if (order.discount > 0) { %><div class="sum-row"><span>Discount</span><span>-$<%= order.discount.toLocaleString('en-US', { minimumFractionDigits: 2 }) %></span></div><% } %>
+    <div class="sum-row"><span>Subtotal</span><span>$<%= order.subtotal.toLocaleString('en-US', { minimumFractionDigits: 2 }) %></span></div>
+    <% if (order.couponDiscount > 0) { %><div class="sum-row"><span>Coupon<%= order.couponCode ? ' (' + order.couponCode + ')' : '' %></span><span>-<%= money2(order.couponDiscount) %></span></div><% } %>
+    <% if (order.taxRate > 0) { %><div class="sum-row"><span>Tax (<%= order.taxRate %>%)</span><span>$<%= order.tax.toLocaleString('en-US', { minimumFractionDigits: 2 }) %></span></div><% } %>
+    <div class="sum-row"><span>Shipping</span><span><%= order.shipping === 0 ? 'Free' : '$' + order.shipping.toLocaleString('en-US', { minimumFractionDigits: 2 }) %></span></div>
+    <div class="sum-row total"><span>Total</span><span>$<%= order.total.toLocaleString('en-US', { minimumFractionDigits: 2 }) %></span></div>
+    <% if (order.refundTotal > 0) { %><div class="sum-row"><span>Refunded to wallet (returns)</span><span><%= money2(order.refundTotal) %></span></div><% } %>
+    <% if (order.cancelRefundTotal > 0) { %><div class="sum-row"><span>Refunded to wallet (cancellation)</span><span><%= money2(order.cancelRefundTotal) %></span></div><% } %>
+</div>
+
+<!-- Return decision modal -->
+<div class="modal-overlay" id="decideOverlay">
+    <div class="form-modal">
+        <h4 id="decideTitle">Approve return</h4>
+        <p id="decideBody" class="muted" style="margin:0 0 12px; font-size:14px;"></p>
+        <textarea id="decideNote" rows="3" maxlength="300" class="modal-textarea" placeholder="Note for the customer"></textarea>
+        <p class="error-msg" id="decideError" style="color:var(--error); font-size:12px; min-height:16px;"></p>
+        <div class="row">
+            <button type="button" class="btn-ghost" id="decideCancel">Cancel</button>
+            <button type="button" class="btn-admin" id="decideOk">Confirm</button>
+        </div>
+    </div>
+</div>
+
+<%- include("partials/adminFooter") %>
+
+<script>
+(function () {
+    const orderId = document.getElementById("adminOrder").dataset.orderId;
+
+    // ---------- change order status ----------
+    const btn = document.getElementById("updateStatusBtn");
+    if (btn) {
+        const select = document.getElementById("statusSelect");
+        btn.addEventListener("click", async () => {
+            const label = select.options[select.selectedIndex].text;
+            const cancelling = select.value === "CANCELLED";
+            const ok = await confirmAction({
+                title: "Change status to " + label + "?",
+                body: cancelling ? "Every unit that is still in the order will be cancelled and returned to stock. This can't be undone." : "The customer will see the new status immediately.",
+                confirmText: "Update",
+                danger: cancelling,
+            });
+            if (!ok) return;
+
+            btn.disabled = true;
+            const result = await adminFetch("/admin/orders/" + orderId + "/status", { method: "PATCH", body: { status: select.value } });
+            if (result.success) {
+                adminToast(result.message);
+                setTimeout(() => window.location.reload(), 700);
+            } else {
+                adminToast(result.message || "Could not update status", "error");
+                btn.disabled = false;
+            }
+        });
+    }
+
+    // ---------- approve / reject a return request ----------
+    const overlay = document.getElementById("decideOverlay");
+    if (!overlay) return;
+    const note = document.getElementById("decideNote");
+    const errorEl = document.getElementById("decideError");
+    const okBtn = document.getElementById("decideOk");
+    let target = null;
+
+    const close = () => overlay.classList.remove("open");
+
+    document.querySelectorAll("[data-decide]").forEach((b) =>
+        b.addEventListener("click", () => {
+            target = { decision: b.dataset.decide, item: b.dataset.item, ret: b.dataset.return };
+            const approve = target.decision === "APPROVED";
+            document.getElementById("decideTitle").textContent = approve ? "Approve return" : "Reject return";
+            document.getElementById("decideBody").textContent = approve
+                ? b.dataset.qty + " x " + b.dataset.name + " will go back into stock and the refund goes to the customer's wallet."
+                : "The customer will see your reason. A rejected request can't be re-submitted.";
+            note.placeholder = approve ? "Note for the customer (optional)" : "Reason for rejecting (required)";
+            note.value = "";
+            errorEl.textContent = "";
+            okBtn.textContent = approve ? "Approve" : "Reject";
+            okBtn.style.background = approve ? "" : "var(--error)";
+            overlay.classList.add("open");
+        })
+    );
+    document.getElementById("decideCancel").addEventListener("click", close);
+    overlay.addEventListener("click", (e) => { if (e.target === overlay) close(); });
+
+    okBtn.addEventListener("click", async () => {
+        const text = note.value.trim();
+        if (target.decision === "REJECTED" && text.length < 3) {
+            errorEl.textContent = "Please give a reason for rejecting";
+            return;
+        }
+        okBtn.disabled = true;
+        const result = await adminFetch(
+            "/admin/orders/" + orderId + "/items/" + target.item + "/returns/" + target.ret,
+            { method: "PATCH", body: { decision: target.decision, note: text } }
+        );
+        okBtn.disabled = false;
+
+        if (result.success) {
+            adminToast(result.message);
+            close();
+            setTimeout(() => window.location.reload(), 700);
+        } else {
+            errorEl.textContent = result.message || "Could not save the decision";
+        }
+    });
+})();
+</script>
+</body>
+</html>

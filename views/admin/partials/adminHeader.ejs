@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= typeof pageTitle !== 'undefined' ? pageTitle : 'Admin' %> | KIYARA Admin</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <% if (typeof extraHead !== 'undefined') { %><%- extraHead %><% } %>
+</head>
+<body class="admin-body">
+
+<div class="admin-shell">
+    <aside class="admin-sidebar">
+        <div class="logo">KIYARA</div>
+        <nav>
+            <a href="/admin/dashboard" class="<%= active === 'dashboard' ? 'active' : '' %>">Dashboard</a>
+            <a href="/admin/users" class="<%= active === 'users' ? 'active' : '' %>">User Management</a>
+            <a href="/admin/categories" class="<%= active === 'categories' ? 'active' : '' %>">Categories</a>
+            <a href="/admin/products" class="<%= active === 'products' ? 'active' : '' %>">Products</a>
+            <a href="/admin/orders" class="<%= active === 'orders' ? 'active' : '' %>">Orders</a>
+            <a href="/admin/inventory" class="<%= active === 'inventory' ? 'active' : '' %>">Inventory</a>
+            <a href="/admin/offers" class="<%= active === 'offers' ? 'active' : '' %>">Offers</a>
+            <a href="/admin/coupons" class="<%= active === 'coupons' ? 'active' : '' %>">Coupons</a>
+            <a href="/admin/sales-report" class="<%= active === 'sales' ? 'active' : '' %>">Sales Report</a>
+        </nav>
+    </aside>
+
+    <div class="admin-main">
+        <div class="admin-topbar">
+            <div style="font-family:Georgia,serif; font-size:20px;"><%= pageTitle %></div>
+            <form action="/admin/logout" method="POST" style="margin:0;">
+                <button type="submit" style="background:none; border:none; padding:0; font-size:13px; color:var(--muted); text-decoration:underline;">Logout</button>
+            </form>
+        </div>
+
+        <div class="admin-content">

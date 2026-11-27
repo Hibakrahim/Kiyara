@@ -1,0 +1,127 @@
+<%- include("../partials/storeHeader") %>
+
+<div class="container shop-wrap">
+    <div class="breadcrumb"><a href="/">Home</a> / <span>Shop</span></div>
+
+    <% if (notice) { %>
+        <div class="alert alert-error"><%= notice %></div>
+    <% } %>
+
+    <form id="filterForm" action="/products" method="GET">
+        <div class="shop-topbar">
+            <h1 class="shop-title">
+                <% if (filters.search) { %>Results for &ldquo;<%= filters.search %>&rdquo;<% } else { %>All Jewellery<% } %>
+                <small><%= totalProducts %> piece<%= totalProducts === 1 ? '' : 's' %></small>
+            </h1>
+
+            <div class="shop-controls">
+                <div class="shop-search">
+                    <input type="text" name="search" id="shopSearch" placeholder="Search products" value="<%= filters.search %>" maxlength="80" autocomplete="off">
+                    <button type="button" class="clear-btn <%= filters.search ? 'show' : '' %>" id="shopSearchClear" aria-label="Clear search">&times;</button>
+                    <button type="submit" class="search-go" aria-label="Search">Search</button>
+                </div>
+
+                <select name="sort" id="sortSelect" aria-label="Sort products">
+                    <option value="newest" <%= filters.sort === 'newest' ? 'selected' : '' %>>Sort: Newest</option>
+                    <option value="price_asc" <%= filters.sort === 'price_asc' ? 'selected' : '' %>>Price: Low to High</option>
+                    <option value="price_desc" <%= filters.sort === 'price_desc' ? 'selected' : '' %>>Price: High to Low</option>
+                    <option value="name_asc" <%= filters.sort === 'name_asc' ? 'selected' : '' %>>Name: A - Z</option>
+                    <option value="name_desc" <%= filters.sort === 'name_desc' ? 'selected' : '' %>>Name: Z - A</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="shop-layout">
+            <aside class="filters">
+                <div class="filter-block">
+                    <h4>Category</h4>
+                    <label class="radio-row"><input type="radio" name="category" value="" <%= !filters.category ? 'checked' : '' %>> All categories</label>
+                    <% categories.forEach((c) => { %>
+                        <label class="radio-row"><input type="radio" name="category" value="<%= c._id %>" <%= String(filters.category) === String(c._id) ? 'checked' : '' %>> <%= c.name %></label>
+                    <% }); %>
+                </div>
+
+                <div class="filter-block">
+                    <h4>Price range ($)</h4>
+                    <div class="price-inputs">
+                        <input type="number" name="minPrice" min="0" step="1" placeholder="Min" value="<%= filters.minPrice %>">
+                        <span>&ndash;</span>
+                        <input type="number" name="maxPrice" min="0" step="1" placeholder="Max" value="<%= filters.maxPrice %>">
+                    </div>
+                </div>
+
+                <% if (brands.length) { %>
+                    <div class="filter-block">
+                        <h4>Brand</h4>
+                        <select name="brand">
+                            <option value="">All brands</option>
+                            <% brands.forEach((b) => { %>
+                                <option value="<%= b %>" <%= filters.brand && filters.brand.toLowerCase() === b.toLowerCase() ? 'selected' : '' %>><%= b %></option>
+                            <% }); %>
+                        </select>
+                    </div>
+                <% } %>
+
+                <button type="submit" class="btn-primary" style="height:44px;">APPLY FILTERS</button>
+                <% if (hasActiveFilters) { %>
+                    <a href="<%= clearAllUrl %>" class="clear-all">Clear all filters</a>
+                <% } %>
+            </aside>
+
+            <section class="results">
+                <% if (products.length === 0) { %>
+                    <div class="empty-state">
+                        <h3>No products found</h3>
+                        <p>Try a different search or adjust your filters.</p>
+                        <% if (hasActiveFilters) { %><a href="<%= clearAllUrl %>" class="btn-block" style="max-width:220px; margin:16px auto 0;">CLEAR FILTERS</a><% } %>
+                    </div>
+                <% } else { %>
+                    <div class="product-grid">
+                        <% products.forEach((product) => { %>
+                            <%- include("../partials/productCard", { product }) %>
+                        <% }); %>
+                    </div>
+
+                    <% if (totalPages > 1) { %>
+                        <div class="pagination">
+                            <a class="<%= currentPage <= 1 ? 'disabled' : '' %>" href="<%= url({ page: currentPage - 1 }) %>">&laquo;</a>
+                            <% for (let i = 1; i <= totalPages; i++) { %>
+                                <a class="<%= i === currentPage ? 'current' : '' %>" href="<%= url({ page: i }) %>"><%= i %></a>
+                            <% } %>
+                            <a class="<%= currentPage >= totalPages ? 'disabled' : '' %>" href="<%= url({ page: currentPage + 1 }) %>">&raquo;</a>
+                        </div>
+                    <% } %>
+                <% } %>
+            </section>
+        </div>
+    </form>
+</div>
+
+<script>
+(function () {
+    const form = document.getElementById("filterForm");
+    const search = document.getElementById("shopSearch");
+    const clearBtn = document.getElementById("shopSearchClear");
+
+    // Sort + category apply immediately; search / price / brand apply on submit.
+    document.getElementById("sortSelect").addEventListener("change", () => form.submit());
+    form.querySelectorAll('input[name="category"]').forEach((r) => r.addEventListener("change", () => form.submit()));
+
+    search.addEventListener("input", () => clearBtn.classList.toggle("show", search.value.length > 0));
+
+    // Clear (x): empties the search and reloads from the server, keeping the other filters + sort
+    clearBtn.addEventListener("click", () => {
+        search.value = "";
+        form.submit();
+    });
+
+    // Don't send empty params in the URL
+    form.addEventListener("submit", () => {
+        Array.from(form.elements).forEach((el) => {
+            if (el.name && el.value === "" && el.type !== "submit" && el.type !== "button") el.disabled = true;
+        });
+    });
+})();
+</script>
+
+<%- include("../partials/storeFooter") %>

@@ -1,0 +1,50 @@
+<%- include("../partials/storeHeader") %>
+
+<div class="account-layout">
+    <%- include("../partials/accountSidebar", { user, active: "wishlist" }) %>
+
+    <main class="account-main">
+        <h1>Wishlist</h1>
+
+        <% if (items.length === 0) { %>
+            <div class="empty-state" id="wishlistEmpty">
+                <p>Your wishlist is empty.</p>
+                <a href="/products" class="btn-block" style="max-width:220px; margin:16px auto 0;">BROWSE JEWELLERY</a>
+            </div>
+        <% } else { %>
+            <% const unavailableCount = items.filter((i) => i.availability === 'UNAVAILABLE').length; %>
+            <% if (unavailableCount) { %>
+                <div class="alert alert-error">
+                    <%= unavailableCount %> item<%= unavailableCount === 1 ? ' is' : 's are' %> currently unavailable. They can't be added to your bag, but you can keep them here or remove them.
+                </div>
+            <% } %>
+
+            <div class="product-grid wishlist-grid" id="wishlistGrid">
+                <% items.forEach((entry) => { %>
+                    <div class="wishlist-item <%= entry.availability === 'UNAVAILABLE' ? 'is-unavailable' : '' %>" data-product-id="<%= entry.productId %>">
+                        <% if (entry.availability === 'UNAVAILABLE') { %>
+                            <article class="product-card is-unavailable">
+                                <div class="product-media">
+                                    <% if (entry.product) { %><img src="<%= entry.product.images[0] %>" alt="<%= entry.product.name %>" loading="lazy"><% } else { %><div class="cart-img placeholder" style="height:100%;"></div><% } %>
+                                    <span class="tag tag-unavailable"><%= entry.reason === 'BLOCKED' ? 'Blocked' : 'Unavailable' %></span>
+                                </div>
+                                <div class="product-info">
+                                    <span class="product-name"><%= entry.product ? entry.product.name : 'Product no longer available' %></span>
+                                    <div class="stock-msg out" style="margin:8px 0;">
+                                        <%= entry.reason === 'BLOCKED' ? 'Blocked by the store - currently unavailable.' : (entry.reason === 'REMOVED' ? 'This product was removed from the store.' : 'Currently unavailable.') %>
+                                    </div>
+                                    <button type="button" class="btn-card" disabled>Unavailable</button>
+                                </div>
+                            </article>
+                        <% } else { %>
+                            <%- include("../partials/productCard", { product: entry.product, moveToBag: true }) %>
+                        <% } %>
+                        <button type="button" class="link-btn" data-wishlist-remove data-id="<%= entry.productId %>" style="margin-top:6px;">Remove from wishlist</button>
+                    </div>
+                <% }); %>
+            </div>
+        <% } %>
+    </main>
+</div>
+
+<%- include("../partials/storeFooter") %>

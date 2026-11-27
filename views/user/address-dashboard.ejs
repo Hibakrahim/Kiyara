@@ -1,0 +1,87 @@
+<%- include("../partials/storeHeader") %>
+
+<div class="account-layout">
+    <%- include("../partials/accountSidebar", { user, active: "addresses" }) %>
+
+    <main class="account-main">
+        <h1>Addresses</h1>
+
+        <div class="address-toolbar">
+            <a href="/addresses/add" class="btn-block" style="max-width:260px;">+ ADD NEW ADDRESS</a>
+        </div>
+
+        <% if (!addresses || addresses.length === 0) { %>
+            <div class="empty-state">
+                <p>You haven't saved any addresses yet.</p>
+            </div>
+        <% } else { %>
+            <div class="address-grid">
+                <% addresses.forEach((addr) => { %>
+                    <div class="address-card">
+                        <div class="name-row">
+                            <div class="name"><%= addr.firstName %> <%= addr.lastName %></div>
+                            <a href="/addresses/<%= addr._id %>/edit" class="edit-icon" title="Edit">&#9998;</a>
+                        </div>
+                        <address>
+                            <%= addr.addressLine1 %><% if (addr.addressLine2) { %>, <%= addr.addressLine2 %><% } %><br>
+                            <%= addr.city.toUpperCase() %><br>
+                            <%= addr.pinCode %><br>
+                            Ph: <%= addr.phone %><br>
+                            <%= addr.state %>, <%= addr.country %>
+                        </address>
+                        <% if (pinIssues[String(addr._id)]) { %>
+                            <p class="error-msg" style="margin:8px 0 0;"><%= pinIssues[String(addr._id)] %> &mdash; <a href="/addresses/<%= addr._id %>/edit" style="text-decoration:underline;">fix it</a></p>
+                        <% } %>
+                        <div class="badges">
+                            <% if (addr.addressName) { %><span class="badge"><%= addr.addressName %></span><% } %>
+                            <% if (addr.isDefault) { %><span class="badge default">Default</span><% } %>
+                        </div>
+                        <div class="actions">
+                            <% if (!addr.isDefault) { %>
+                                <form action="/addresses/<%= addr._id %>/default?_method=PATCH" method="POST" style="display:inline;">
+                                    <button type="submit" class="set-default">Set as default</button>
+                                </form>
+                            <% } %>
+                            <form action="/addresses/<%= addr._id %>?_method=DELETE" method="POST" style="display:inline;" class="delete-address-form">
+                                <button type="button" class="delete-address-btn">Delete</button>
+                            </form>
+                        </div>
+                    </div>
+                <% }); %>
+            </div>
+        <% } %>
+    </main>
+</div>
+
+<div class="modal-overlay" id="deleteAddressModal">
+    <div class="confirm-modal">
+        <h4 style="margin:0 0 4px;">Delete this address?</h4>
+        <p>This action cannot be undone.</p>
+        <div class="row">
+            <button type="button" id="cancelDeleteAddress">Cancel</button>
+            <button type="button" id="confirmDeleteAddress" class="danger">Delete</button>
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    const modal = document.getElementById("deleteAddressModal");
+    const confirmBtn = document.getElementById("confirmDeleteAddress");
+    const cancelBtn = document.getElementById("cancelDeleteAddress");
+    let activeForm = null;
+
+    document.querySelectorAll(".delete-address-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+            activeForm = btn.closest("form");
+            modal.classList.add("open");
+        });
+    });
+
+    cancelBtn.addEventListener("click", () => { modal.classList.remove("open"); activeForm = null; });
+    confirmBtn.addEventListener("click", () => { if (activeForm) activeForm.submit(); });
+    modal.addEventListener("click", (e) => { if (e.target === modal) { modal.classList.remove("open"); activeForm = null; } });
+})();
+</script>
+
+<%- include("../partials/storeFooter") %>

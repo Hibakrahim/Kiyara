@@ -1,0 +1,119 @@
+<%- include("../partials/authHeader",{title:"OTP Verification"}) %>
+
+<div class="auth-split" style="grid-template-columns: 1fr;">
+    <div class="panel">
+        <div class="auth-box">
+            <h2>Verify your email</h2>
+            <p class="subtitle">Enter the 4-digit code sent to <strong><%= email %></strong></p>
+
+            <% if (error) { %>
+                <div class="alert alert-error"><%= error %></div>
+            <% } %>
+
+            <form id="otpForm" action="/otp" method="POST" novalidate>
+                <input type="hidden" name="otp" id="otpValue">
+                <div class="otp-inputs">
+                    <input type="text" inputmode="numeric" maxlength="1" class="otp-digit">
+                    <input type="text" inputmode="numeric" maxlength="1" class="otp-digit">
+                    <input type="text" inputmode="numeric" maxlength="1" class="otp-digit">
+                    <input type="text" inputmode="numeric" maxlength="1" class="otp-digit">
+                </div>
+
+                <button type="submit" class="btn-primary" style="margin-top:10px;">VERIFY</button>
+            </form>
+
+            <div class="otp-timer" id="otpTimerWrap">
+                Resend code in <span id="otpCountdown"><%= resendSeconds %></span>s
+            </div>
+            <div class="otp-timer" id="otpResendWrap" style="display:none;">
+                Didn't get the code? <button type="button" id="resendBtn">Resend OTP</button>
+            </div>
+            <p class="error-msg" id="resendMsg" style="text-align:center;"></p>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+    const digits = Array.from(document.querySelectorAll(".otp-digit"));
+    const otpValue = document.getElementById("otpValue");
+    const form = document.getElementById("otpForm");
+
+    digits.forEach((input, idx) => {
+        input.addEventListener("input", () => {
+            input.value = input.value.replace(/[^0-9]/g, "");
+            if (input.value && idx < digits.length - 1) digits[idx + 1].focus();
+            otpValue.value = digits.map(d => d.value).join("");
+        });
+        input.addEventListener("keydown", (e) => {
+            if (e.key === "Backspace" && !input.value && idx > 0) digits[idx - 1].focus();
+        });
+    });
+
+    form.addEventListener("submit", (e) => {
+        otpValue.value = digits.map(d => d.value).join("");
+        if (otpValue.value.length !== 4) {
+            e.preventDefault();
+            document.getElementById("resendMsg").textContent = "Enter the full 4-digit code";
+        }
+    });
+
+    // 60-second countdown, then swap the timer for a Resend button.
+    // The starting value comes from the server, so a wrong code (or a reload)
+    // never restarts the countdown - only a real resend does.
+    let seconds = <%= resendSeconds %>;
+    const countdownEl = document.getElementById("otpCountdown");
+    const timerWrap = document.getElementById("otpTimerWrap");
+    const resendWrap = document.getElementById("otpResendWrap");
+    const resendBtn = document.getElementById("resendBtn");
+    const resendMsg = document.getElementById("resendMsg");
+
+    if (seconds <= 0) {
+        timerWrap.style.display = "none";
+        resendWrap.style.display = "block";
+    } else {
+        const tick = setInterval(() => {
+            seconds -= 1;
+            countdownEl.textContent = seconds;
+            if (seconds <= 0) {
+                clearInterval(tick);
+                timerWrap.style.display = "none";
+                resendWrap.style.display = "block";
+            }
+        }, 1000);
+    }
+
+    resendBtn?.addEventListener("click", async () => {
+        resendBtn.disabled = true;
+        resendMsg.textContent = "";
+        try {
+            const res = await fetch("/resend-otp", { method: "POST", headers: { "Content-Type": "application/json" } });
+            const data = await res.json();
+            resendMsg.style.color = data.success ? "#23703a" : "var(--error)";
+            resendMsg.textContent = data.message;
+            if (data.success) {
+                seconds = 60;
+                countdownEl.textContent = seconds;
+                resendWrap.style.display = "none";
+                timerWrap.style.display = "block";
+                const tick2 = setInterval(() => {
+                    seconds -= 1;
+                    countdownEl.textContent = seconds;
+                    if (seconds <= 0) {
+                        clearInterval(tick2);
+                        timerWrap.style.display = "none";
+                        resendWrap.style.display = "block";
+                    }
+                }, 1000);
+            }
+        } catch (err) {
+            resendMsg.style.color = "var(--error)";
+            resendMsg.textContent = "Failed to resend code. Please try again.";
+        } finally {
+            resendBtn.disabled = false;
+        }
+    });
+});
+</script>
+
+<%- include("../partials/authFooter") %>

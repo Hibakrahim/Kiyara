@@ -1,0 +1,180 @@
+<%- include("../partials/authHeader",{title:"Create an account"}) %>
+
+<div class="auth-split">
+    <div class="visual">
+        <img src="https://images.unsplash.com/photo-1611591437281-460bfbe1220a?q=80&w=1200&auto=format&fit=crop" alt="Model wearing a KIYARA bracelet">
+    </div>
+
+    <div class="panel">
+        <div class="auth-box">
+            <h2>Create an account</h2>
+            <p class="subtitle">Sign up to discover and enjoy the KIYARA experience.</p>
+
+            <% if (typeof errors !== 'undefined' && errors.general) { %>
+                <div class="alert alert-error"><%= errors.general %></div>
+            <% } %>
+
+            <form id="signupForm" action="/signup" method="POST" novalidate>
+
+                <div class="field two-col">
+                    <div class="<%= errors.firstName ? 'error' : '' %>">
+                        <label>First Name</label>
+                        <input type="text" name="firstName" id="firstName" placeholder="First name"
+                            value="<%= formData.firstName || '' %>">
+                        <p class="error-msg" id="firstNameError"><%= errors.firstName || '' %></p>
+                    </div>
+                    <div class="<%= errors.lastName ? 'error' : '' %>">
+                        <label>Last Name</label>
+                        <input type="text" name="lastName" id="lastName" placeholder="Last name"
+                            value="<%= formData.lastName || '' %>">
+                        <p class="error-msg" id="lastNameError"><%= errors.lastName || '' %></p>
+                    </div>
+                </div>
+
+                <div class="field <%= errors.phone ? 'error' : '' %>">
+                    <label>Phone Number</label>
+                    <input type="text" name="phone" id="phone" placeholder="Phone number"
+                        value="<%= formData.phone || '' %>">
+                    <p class="error-msg" id="phoneError"><%= errors.phone || '' %></p>
+                </div>
+
+                <div class="field <%= errors.email ? 'error' : '' %>">
+                    <label>Email</label>
+                    <input type="email" name="email" id="email" placeholder="Email address"
+                        value="<%= formData.email || '' %>">
+                    <p class="error-msg" id="emailError"><%= errors.email || '' %></p>
+                </div>
+
+                <div class="field <%= errors.password ? 'error' : '' %>">
+                    <label>Password</label>
+                    <div class="password-wrap">
+                        <input type="password" name="password" id="password" placeholder="Password">
+                        <button type="button" class="toggle-password">&#128065;</button>
+                    </div>
+                    <p class="hint">Password must contain at least 8 characters, including letters, numbers, and special characters.</p>
+                    <p class="error-msg" id="passwordError"><%= errors.password || '' %></p>
+                </div>
+
+                <div class="field <%= errors.confirmPassword ? 'error' : '' %>">
+                    <label>Confirm Password</label>
+                    <div class="password-wrap">
+                        <input type="password" name="confirmPassword" id="confirmPassword" placeholder="Confirm password">
+                        <button type="button" class="toggle-password">&#128065;</button>
+                    </div>
+                    <p class="error-msg" id="confirmPasswordError"><%= errors.confirmPassword || '' %></p>
+                </div>
+
+                <div class="field <%= errors.referralCode ? 'error' : '' %>">
+                    <label>Referral Code (Optional)</label>
+                    <% if (typeof invitedBy !== 'undefined' && invitedBy) { %><p class="muted" style="font-size:12px; margin:0 0 6px;">You were invited by <strong><%= invitedBy %></strong> - no code needed.</p><% } %>
+                    <input type="text" name="referralCode" id="referralCode" placeholder=""
+                        value="<%= formData.referralCode || '' %>">
+                    <p class="error-msg" id="referralCodeError"><%= errors.referralCode || '' %></p>
+                </div>
+
+                <div class="checkbox-row">
+                    <input type="checkbox" name="terms" id="terms">
+                    <label for="terms" style="margin:0; text-transform:none; font-weight:400; letter-spacing:0;">
+                        By creating an account, I agree to our <a href="#">Terms of use</a> and <a href="#">Privacy Policy</a>.
+                    </label>
+                </div>
+                <p class="error-msg" id="termsError" style="margin-top:-10px;"><%= errors.terms || '' %></p>
+
+                <button type="submit" class="btn-primary" id="submitBtn" disabled>SIGN UP</button>
+            </form>
+
+            <div class="divider">or signup with</div>
+
+            <a href="/auth/google" class="btn-google">
+                <svg width="16" height="16" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.99.66-2.25 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.85A11 11 0 0 0 12 23z"/><path fill="#FBBC05" d="M5.84 14.09A6.6 6.6 0 0 1 5.5 12c0-.73.13-1.44.34-2.09V7.06H2.18A11 11 0 0 0 1 12c0 1.77.42 3.45 1.18 4.94l3.66-2.85z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1A11 11 0 0 0 2.18 7.06l3.66 2.85c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
+                GOOGLE
+            </a>
+
+            <p class="auth-footer-link">Already a member? <a href="/login">Log in</a></p>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+    const form = document.getElementById("signupForm");
+    const firstName = document.getElementById("firstName");
+    const lastName = document.getElementById("lastName");
+    const phone = document.getElementById("phone");
+    const email = document.getElementById("email");
+    const password = document.getElementById("password");
+    const confirmPassword = document.getElementById("confirmPassword");
+    const terms = document.getElementById("terms");
+    const submitBtn = document.getElementById("submitBtn");
+
+    document.querySelectorAll(".toggle-password").forEach((btn) => {
+        btn.addEventListener("click", () => {
+            const input = btn.previousElementSibling;
+            input.type = input.type === "password" ? "text" : "password";
+        });
+    });
+
+    // Submit button stays disabled until the terms checkbox is ticked.
+    const syncSubmit = () => { submitBtn.disabled = !terms.checked; };
+    terms.addEventListener("change", syncSubmit);
+    syncSubmit();
+
+    const showError = (input, errorEl, message) => {
+        input.classList.add("border-red-500");
+        input.parentElement.classList.add("error");
+        errorEl.textContent = message;
+    };
+    const clearError = (input, errorEl) => {
+        input.parentElement.classList.remove("error");
+        errorEl.textContent = "";
+    };
+
+    form.addEventListener("submit", (e) => {
+        let isValid = true;
+        const nameRegex = /^[a-zA-Z\s]+$/;
+
+        [
+            [firstName, "firstNameError", "First name"],
+            [lastName, "lastNameError", "Last name"],
+        ].forEach(([input, errId, label]) => {
+            const val = input.value.trim();
+            const errEl = document.getElementById(errId);
+            if (!val) { showError(input, errEl, `${label} is required`); isValid = false; }
+            else if (val.length < 2) { showError(input, errEl, `${label} must be at least 2 characters`); isValid = false; }
+            else if (!nameRegex.test(val)) { showError(input, errEl, `${label} can only contain letters and spaces`); isValid = false; }
+            else { clearError(input, errEl); }
+        });
+
+        const phoneVal = phone.value.trim();
+        const phoneErr = document.getElementById("phoneError");
+        if (!/^[0-9]{10}$/.test(phoneVal)) { showError(phone, phoneErr, "Enter a valid 10-digit phone number"); isValid = false; }
+        else { clearError(phone, phoneErr); }
+
+        const emailVal = email.value.trim();
+        const emailErr = document.getElementById("emailError");
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailVal)) { showError(email, emailErr, "Please enter a valid email address"); isValid = false; }
+        else { clearError(email, emailErr); }
+
+        const passwordErr = document.getElementById("passwordError");
+        if (password.value.length < 8 || !/(?=.*[A-Za-z])(?=.*\d)(?=.*[!@#$%^&*(),.?":{}|<>_\-])/.test(password.value)) {
+            showError(password, passwordErr, "Password must contain letters, numbers, and a special character");
+            isValid = false;
+        } else { clearError(password, passwordErr); }
+
+        const confirmErr = document.getElementById("confirmPasswordError");
+        if (password.value !== confirmPassword.value) { showError(confirmPassword, confirmErr, "Passwords do not match"); isValid = false; }
+        else { clearError(confirmPassword, confirmErr); }
+
+        if (!terms.checked) {
+            document.getElementById("termsError").textContent = "You must agree to the Terms of use and Privacy Policy";
+            isValid = false;
+        } else {
+            document.getElementById("termsError").textContent = "";
+        }
+
+        if (!isValid) e.preventDefault();
+    });
+});
+</script>
+
+<%- include("../partials/authFooter") %>

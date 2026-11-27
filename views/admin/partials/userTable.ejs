@@ -1,0 +1,62 @@
+<table class="admin-table">
+    <thead>
+        <tr>
+            <th>Customer ID</th>
+            <th>Name</th>
+            <th>Email</th>
+            <th>Phone</th>
+            <th>Joined</th>
+            <th>Status</th>
+            <th>Action</th>
+        </tr>
+    </thead>
+    <tbody>
+        <% if (!users || users.length === 0) { %>
+            <tr><td colspan="7" style="text-align:center; color:var(--muted); padding:40px;">No users found.</td></tr>
+        <% } else { %>
+            <% users.forEach((u) => { %>
+                <tr>
+                    <td>#CUST<%= u._id.toString().slice(-6).toUpperCase() %></td>
+                    <td><%= u.firstName %> <%= u.lastName %></td>
+                    <td><%= u.email %></td>
+                    <td><%= u.phone || '—' %></td>
+                    <td><%= new Date(u.createdAt).toLocaleDateString('en-US', { day: '2-digit', month: 'short', year: 'numeric' }) %></td>
+                    <td>
+                        <span class="status-pill <%= u.isActive ? 'active' : 'blocked' %>">
+                            <%= u.isActive ? 'Active' : 'Blocked' %>
+                        </span>
+                    </td>
+                    <td>
+                        <form action="/admin/users/<%= u._id %>/status" method="POST" class="toggle-status-form">
+                            <input type="hidden" name="search" value="<%= search %>">
+                            <input type="hidden" name="status" value="<%= status %>">
+                            <input type="hidden" name="page" value="<%= currentPage %>">
+                            <button type="button" class="action-btn toggle-status-btn <%= u.isActive ? 'block' : 'unblock' %>"
+                                data-name="<%= u.firstName %> <%= u.lastName %>"
+                                data-action="<%= u.isActive ? 'block' : 'unblock' %>">
+                                <%= u.isActive ? 'Block' : 'Unblock' %>
+                            </button>
+                        </form>
+                    </td>
+                </tr>
+            <% }); %>
+        <% } %>
+    </tbody>
+</table>
+
+<% if (totalPages > 1) { %>
+    <div class="pagination">
+        <a class="page-link <%= currentPage <= 1 ? 'disabled' : '' %>" data-page="<%= currentPage - 1 %>"
+            href="/admin/users?search=<%= encodeURIComponent(search) %>&status=<%= status %>&page=<%= currentPage - 1 %>">&laquo;</a>
+
+        <% for (let i = 1; i <= totalPages; i++) { %>
+            <a class="page-link <%= i === currentPage ? 'current' : '' %>" data-page="<%= i %>"
+                href="/admin/users?search=<%= encodeURIComponent(search) %>&status=<%= status %>&page=<%= i %>"><%= i %></a>
+        <% } %>
+
+        <a class="page-link <%= currentPage >= totalPages ? 'disabled' : '' %>" data-page="<%= currentPage + 1 %>"
+            href="/admin/users?search=<%= encodeURIComponent(search) %>&status=<%= status %>&page=<%= currentPage + 1 %>">&raquo;</a>
+    </div>
+<% } %>
+
+<p style="text-align:center; color:var(--muted); font-size:12px; margin-top:14px;"><%= totalUsers %> total user<%= totalUsers === 1 ? '' : 's' %></p>

@@ -1,0 +1,58 @@
+<%- include("partials/adminHeader", { pageTitle: "User Management", active: "users" }) %>
+
+<div class="admin-toolbar">
+    <div style="display:flex; gap:12px; flex:1;">
+        <div class="admin-search">
+            <input type="text" id="searchInput" placeholder="Search by name, email or phone"
+                value="<%= search %>" autocomplete="off">
+            <button type="button" class="clear-btn <%= search ? 'show' : '' %>" id="clearSearch" aria-label="Clear search">&times;</button>
+        </div>
+        <select name="status" data-list-filter style="height:42px; border:1px solid var(--border); border-radius:4px; padding:0 12px;">
+            <option value="all" <%= status === 'all' ? 'selected' : '' %>>All Users</option>
+            <option value="active" <%= status === 'active' ? 'selected' : '' %>>Active</option>
+            <option value="blocked" <%= status === 'blocked' ? 'selected' : '' %>>Blocked</option>
+        </select>
+    </div>
+</div>
+
+<div id="listContainer" data-url="/admin/users" data-page="<%= currentPage %>">
+    <%- include("partials/userTable") %>
+</div>
+
+<%- include("partials/adminFooter") %>
+
+<script>
+(function () {
+    const container = document.getElementById("listContainer");
+
+    // Block / unblock with confirmation (event delegation: the table is re-rendered by AJAX)
+    container.addEventListener("click", async (e) => {
+        const btn = e.target.closest(".toggle-status-btn");
+        if (!btn) return;
+
+        const name = btn.dataset.name;
+        const blocking = btn.dataset.action === "block";
+
+        const ok = await confirmAction({
+            title: blocking ? "Block " + name + "?" : "Unblock " + name + "?",
+            body: blocking
+                ? "They will not be able to log in until an admin unblocks them."
+                : "They will regain access to their account immediately.",
+            confirmText: blocking ? "Block" : "Unblock",
+            danger: blocking,
+        });
+        if (!ok) return;
+
+        const form = btn.closest("form");
+        const result = await adminFetch(form.action, { method: "PATCH" });
+        if (result.success) {
+            adminToast(result.message);
+            KiyaraList.reload();
+        } else {
+            adminToast(result.message || "Could not update user", "error");
+        }
+    });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,76 @@
+<table class="admin-table">
+    <thead>
+        <tr>
+            <th style="width:70px;">Image</th>
+            <th>Product</th>
+            <th>Category</th>
+            <th>Price</th>
+            <th>Stock</th>
+            <% if (deleted) { %><th>Deleted on</th><% } else { %><th>Status</th><% } %>
+            <th style="width:230px;">Actions</th>
+        </tr>
+    </thead>
+    <tbody>
+        <% if (!products || products.length === 0) { %>
+            <tr><td colspan="7" style="text-align:center; color:var(--muted); padding:40px;">
+                <%= (search || (category && category !== 'all')) ? 'No products match your filters.' : (deleted ? 'No deleted products.' : 'No products yet. Click "Add Product" to create one.') %>
+            </td></tr>
+        <% } else { %>
+            <% products.forEach((p) => { %>
+                <tr>
+                    <td><img class="thumb" src="<%= p.images[0] %>" alt=""></td>
+                    <td>
+                        <strong><%= p.name %></strong>
+                        <% if (p.brand) { %><div style="color:var(--muted); font-size:12px;"><%= p.brand %></div><% } %>
+                    </td>
+                    <td>
+                        <%= p.category ? p.category.name : '—' %>
+                        <% if (p.category && (!p.category.isListed || p.category.isDeleted)) { %>
+                            <div style="color:var(--error); font-size:11px;">category hidden</div>
+                        <% } %>
+                    </td>
+                    <td>
+                        $<%= p.salePrice.toLocaleString('en-US') %>
+                        <% if (p.discountPercent > 0) { %>
+                            <div style="color:var(--muted); font-size:12px;"><s>$<%= p.price.toLocaleString('en-US') %></s> &middot; <%= p.discountPercent %>% off</div>
+                        <% } %>
+                    </td>
+                    <td>
+                        <% if (p.stock === 0) { %>
+                            <span class="status-pill blocked">Out of stock</span>
+                        <% } else { %>
+                            <%= p.stock %>
+                        <% } %>
+                    </td>
+                    <% if (deleted) { %>
+                        <td><%= p.deletedAt ? new Date(p.deletedAt).toLocaleDateString('en-US', { day: '2-digit', month: 'short', year: 'numeric' }) : '—' %></td>
+                    <% } else { %>
+                        <td><span class="status-pill <%= p.isListed ? 'active' : 'blocked' %>"><%= p.isListed ? 'Listed' : 'Unlisted' %></span></td>
+                    <% } %>
+                    <td>
+                        <div class="row-actions">
+                        <% if (deleted) { %>
+                            <button type="button" class="action-btn unblock" data-action="restore" data-id="<%= p._id %>" data-name="<%= p.name %>">Restore</button>
+                        <% } else { %>
+                            <a class="action-btn" href="/admin/products/<%= p._id %>/edit">Edit</a>
+                            <button type="button" class="action-btn <%= p.isListed ? 'block' : 'unblock' %>" data-action="toggle"
+                                data-id="<%= p._id %>" data-name="<%= p.name %>" data-listed="<%= p.isListed %>"><%= p.isListed ? 'Unlist' : 'List' %></button>
+                            <button type="button" class="action-btn block" data-action="delete" data-id="<%= p._id %>" data-name="<%= p.name %>">Delete</button>
+                        <% } %>
+                        </div>
+                    </td>
+                </tr>
+            <% }); %>
+        <% } %>
+    </tbody>
+</table>
+
+<%
+    let extra = "";
+    if (search) extra += "&search=" + encodeURIComponent(search);
+    if (category && category !== "all") extra += "&category=" + encodeURIComponent(category);
+    if (deleted) extra += "&view=deleted";
+%>
+<%- include("pagination", { baseUrl: "/admin/products", extra }) %>
+
+<p style="text-align:center; color:var(--muted); font-size:12px; margin-top:14px;"><%= totalProducts %> <%= deleted ? 'deleted ' : '' %>product<%= totalProducts === 1 ? '' : 's' %></p>

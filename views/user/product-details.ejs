@@ -1,0 +1,196 @@
+<%- include("../partials/storeHeader") %>
+<%
+    const soldOut = product.stock <= 0;
+    // units this customer can still add: the smaller of stock / per-order limit, minus what is already in the bag
+    const purchasable = Math.max(0, Math.min(product.stock, maxQty) - inCartQty);
+    const atLimit = !soldOut && purchasable === 0;
+    const inWishlist = wishlistIds.includes(String(product._id));
+    const stars = (value) => {
+        let out = "";
+        for (let i = 1; i <= 5; i++) out += i <= Math.round(value) ? "&#9733;" : "&#9734;";
+        return out;
+    };
+%>
+
+<div class="container pdp" data-product-id="<%= product._id %>" data-sold-out="<%= soldOut ? '1' : '0' %>">
+    <!-- Shown in place (no redirect) if the product gets blocked while the customer is on this page -->
+    <div class="pdp-unavailable-banner" id="unavailableBanner" role="alert" hidden>
+        <strong>This product is no longer available</strong>
+        <span id="unavailableText">This product is currently unavailable.</span>
+        <div style="margin-top:8px;"><a href="/products" style="text-decoration:underline;">Continue shopping</a></div>
+    </div>
+
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+        <a href="/">Home</a> /
+        <a href="/products">Shop</a> /
+        <a href="/products?category=<%= product.category._id %>"><%= product.category.name %></a> /
+        <span><%= product.name %></span>
+    </nav>
+
+    <div class="pdp-grid">
+        <!-- Gallery with zoom -->
+        <div class="gallery">
+            <div class="zoom-wrap" id="zoomWrap" title="Hover to zoom">
+                <img id="mainImage" src="<%= product.images[0] %>" alt="<%= product.name %>">
+                <% if (soldOut) { %><span class="tag tag-soldout">Sold out</span><% } %>
+            </div>
+            <p class="zoom-hint">Hover over the image to zoom &middot; tap on mobile</p>
+            <div class="thumbs">
+                <% product.images.forEach((img, i) => { %>
+                    <button type="button" class="thumb-btn <%= i === 0 ? 'active' : '' %>" data-src="<%= img %>" aria-label="Image <%= i + 1 %>">
+                        <img src="<%= img %>" alt="">
+                    </button>
+                <% }); %>
+            </div>
+        </div>
+
+        <!-- Details -->
+        <div class="pdp-info">
+            <div class="product-cat"><%= product.category.name %><% if (product.brand) { %> &middot; <%= product.brand %><% } %></div>
+            <h1 class="pdp-title"><%= product.name %></h1>
+
+            <a href="#reviews" class="rating-line">
+                <% if (summary.count > 0) { %>
+                    <span class="stars"><%- stars(summary.average) %></span>
+                    <strong><%= summary.average.toFixed(1) %></strong>
+                    <span class="muted">(<%= summary.count %> review<%= summary.count === 1 ? '' : 's' %>)</span>
+                <% } else { %>
+                    <span class="stars"><%- stars(0) %></span> <span class="muted">No reviews yet</span>
+                <% } %>
+            </a>
+
+            <div class="pdp-price">
+                <span class="price-now"><%= money(product.salePrice) %></span>
+                <% if (product.discountPercent > 0) { %>
+                    <span class="price-was"><%= money(product.price) %></span>
+                    <span class="tag-inline"><%= product.discountPercent %>% OFF</span>
+                    <div class="you-save">You save <%= money(product.price - product.salePrice) %></div>
+                <% } %>
+            </div>
+
+            <!-- Stock info / errors -->
+            <% if (soldOut) { %>
+                <div class="stock-msg out"><strong>Sold out.</strong> This piece is currently out of stock and can't be added to your bag.</div>
+            <% } else if (lowStock) { %>
+                <div class="stock-msg low">Only <strong><%= product.stock %></strong> left in stock - order soon.</div>
+            <% } else { %>
+                <div class="stock-msg in">In stock</div>
+            <% } %>
+
+            <% if (!soldOut && !atLimit) { %>
+                <div class="qty-row">
+                    <label>Quantity</label>
+                    <div class="stepper" id="qtyStepper" data-max="<%= purchasable %>">
+                        <button type="button" id="qtyMinus" aria-label="Decrease quantity">&minus;</button>
+                        <input type="text" id="qtyInput" value="1" readonly aria-label="Quantity">
+                        <button type="button" id="qtyPlus" aria-label="Increase quantity">+</button>
+                    </div>
+                    <span class="muted" style="font-size:12px;">Max <%= maxQty %> per order</span>
+                </div>
+                <% if (inCartQty > 0) { %>
+                    <p class="muted" style="font-size:13px; margin:0 0 12px;">You already have <%= inCartQty %> in your bag. You can add <%= purchasable %> more.</p>
+                <% } %>
+            <% } else if (atLimit) { %>
+                <div class="stock-msg low">You already have the most you can buy of this piece (<%= inCartQty %>) in your bag.</div>
+            <% } %>
+
+            <div class="pdp-actions">
+                <button type="button" class="btn-primary" id="pdpAddToCart" data-add-to-cart data-id="<%= product._id %>" data-qty-source="#qtyInput" <%= (soldOut || atLimit) ? 'disabled' : '' %>>
+                    <%= soldOut ? 'OUT OF STOCK' : (atLimit ? 'MAXIMUM IN BAG' : 'ADD TO BAG') %>
+                </button>
+                <button type="button" class="wish-btn large <%= inWishlist ? 'active' : '' %>" data-wishlist-toggle data-id="<%= product._id %>" aria-label="Toggle wishlist">
+                    <svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.8 1-1a5.5 5.5 0 0 0 0-7.6Z"/></svg>
+                </button>
+            </div>
+
+            <% if (coupons.length) { %>
+                <div class="offers">
+                    <h4>Available offers</h4>
+                    <% coupons.forEach((c) => { %>
+                        <div class="offer <%= c.eligible ? '' : 'offer-off' %>">
+                            <span class="code"><%= c.code %></span>
+                            <span><%= c.label %><% if (c.description) { %> &mdash; <%= c.description %><% } %>
+                                <% if (c.minPurchase > 0) { %><em>(min. order <%= money(c.minPurchase) %>)</em><% } %></span>
+                        </div>
+                    <% }); %>
+                    <p class="muted" style="font-size:11px; margin:8px 0 0;">Coupons are applied at checkout.</p>
+                </div>
+            <% } %>
+
+            <% if (product.highlights && product.highlights.length) { %>
+                <div class="highlights">
+                    <h4>Product highlights</h4>
+                    <ul>
+                        <% product.highlights.forEach((h) => { %><li><%= h %></li><% }); %>
+                    </ul>
+                </div>
+            <% } %>
+
+            <div class="description">
+                <h4>Description</h4>
+                <p><%= product.description %></p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Reviews -->
+    <section class="reviews" id="reviews">
+        <h2 class="section-title" style="margin-top:50px;">Ratings &amp; Reviews</h2>
+
+        <div class="reviews-grid">
+            <div class="review-summary">
+                <div class="big-rating"><%= summary.count ? summary.average.toFixed(1) : '–' %></div>
+                <div class="stars"><%- stars(summary.average) %></div>
+                <div class="muted"><%= summary.count %> review<%= summary.count === 1 ? '' : 's' %></div>
+                <% [5, 4, 3, 2, 1].forEach((n) => { const pct = summary.count ? Math.round((summary.distribution[n] / summary.count) * 100) : 0; %>
+                    <div class="bar-row"><span><%= n %>&#9733;</span><div class="bar"><div style="width:<%= pct %>%"></div></div><span><%= summary.distribution[n] %></span></div>
+                <% }); %>
+            </div>
+
+            <div>
+                <% if (isLoggedIn) { %>
+                    <form id="reviewForm" class="card review-form" data-product-id="<%= product._id %>">
+                        <h4 style="margin:0 0 10px;"><%= userReview ? 'Update your review' : 'Write a review' %></h4>
+                        <div class="star-input" id="starInput">
+                            <% for (let i = 5; i >= 1; i--) { %>
+                                <input type="radio" name="rating" id="star<%= i %>" value="<%= i %>" <%= userReview && userReview.rating === i ? 'checked' : '' %>>
+                                <label for="star<%= i %>" title="<%= i %> star<%= i === 1 ? '' : 's' %>">&#9733;</label>
+                            <% } %>
+                        </div>
+                        <textarea name="comment" rows="3" maxlength="600" placeholder="Share your experience (optional)"><%= userReview ? userReview.comment : '' %></textarea>
+                        <p class="error-msg" id="reviewError"></p>
+                        <button type="submit" class="btn-block" style="max-width:200px;">SUBMIT REVIEW</button>
+                    </form>
+                <% } else { %>
+                    <p class="muted"><a href="/login" style="text-decoration:underline;">Log in</a> to write a review.</p>
+                <% } %>
+
+                <% if (reviews.length === 0) { %>
+                    <p class="muted" style="margin-top:20px;">Be the first to review this piece.</p>
+                <% } else { %>
+                    <% reviews.forEach((r) => { %>
+                        <div class="review-item">
+                            <div class="stars"><%- stars(r.rating) %></div>
+                            <div class="review-meta"><strong><%= r.user ? r.user.firstName + ' ' + (r.user.lastName || '').charAt(0) + '.' : 'Customer' %></strong>
+                                &middot; <%= new Date(r.createdAt).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' }) %></div>
+                            <% if (r.comment) { %><p><%= r.comment %></p><% } %>
+                        </div>
+                    <% }); %>
+                <% } %>
+            </div>
+        </div>
+    </section>
+
+    <!-- Related -->
+    <% if (related.length) { %>
+        <h2 class="section-title">You may also like</h2>
+        <div class="product-grid">
+            <% related.forEach((p) => { %>
+                <%- include("../partials/productCard", { product: p }) %>
+            <% }); %>
+        </div>
+    <% } %>
+</div>
+
+<script src="/js/productPage.js"></script>
+<%- include("../partials/storeFooter") %>

@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= typeof title !== 'undefined' ? title : 'KIYARA' %></title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+
+<div class="announcement-bar">Complimentary Express Shipping on all orders over $500</div>
+
+<header class="store-header">
+    <div class="bar">
+        <a href="/" class="logo">KIYARA</a>
+
+        <form class="search" action="/products" method="GET" role="search">
+            <input type="text" name="search" placeholder="Search jewellery..." maxlength="80" autocomplete="off"
+                value="<%= typeof filters !== 'undefined' && filters.search ? filters.search : '' %>">
+        </form>
+
+        <div class="icons">
+            <a href="/wishlist" title="Wishlist" class="icon-with-badge">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.8 1-1a5.5 5.5 0 0 0 0-7.6Z"/></svg>
+                <span class="badge-count" data-wishlist-count <%= wishlistCount > 0 ? '' : 'hidden' %>><%= wishlistCount %></span>
+            </a>
+            <a href="/cart" title="Bag" class="icon-with-badge">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+                <span class="badge-count" data-cart-count <%= cartCount > 0 ? '' : 'hidden' %>><%= cartCount %></span>
+            </a>
+            <a href="<%= isLoggedIn ? '/profile' : '/login' %>" title="Account">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4.5 5-6 8-6s6.5 1.5 8 6"/></svg>
+            </a>
+        </div>
+    </div>
+    <nav class="bar" style="height:auto; padding-bottom:16px; justify-content:center; gap:40px; flex-wrap:wrap;">
+        <a href="/products">All Jewellery</a>
+        <% navCategories.forEach((c) => { %>
+            <a href="/products?category=<%= c._id %>"
+                class="<%= typeof filters !== 'undefined' && String(filters.category) === String(c._id) ? 'nav-active' : '' %>"><%= c.name %></a>
+        <% }); %>
+    </nav>
+</header>

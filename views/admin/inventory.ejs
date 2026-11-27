@@ -1,0 +1,59 @@
+<%- include("partials/adminHeader", { pageTitle: "Inventory", active: "inventory" }) %>
+
+<div class="admin-toolbar">
+    <div style="display:flex; gap:12px; flex:1; flex-wrap:wrap;">
+        <div class="admin-search">
+            <input type="text" id="searchInput" placeholder="Search by product name or brand" value="<%= search %>" autocomplete="off">
+            <button type="button" class="clear-btn <%= search ? 'show' : '' %>" id="clearSearch" aria-label="Clear search">&times;</button>
+        </div>
+        <select name="stock" data-list-filter class="admin-select">
+            <option value="all">All stock levels</option>
+            <option value="out" <%= stock === 'out' ? 'selected' : '' %>>Out of stock</option>
+            <option value="low" <%= stock === 'low' ? 'selected' : '' %>>Low stock</option>
+            <option value="in" <%= stock === 'in' ? 'selected' : '' %>>In stock</option>
+        </select>
+        <select name="sort" data-list-filter class="admin-select">
+            <option value="stock_asc" <%= sort === 'stock_asc' ? 'selected' : '' %>>Stock: Low to high</option>
+            <option value="stock_desc" <%= sort === 'stock_desc' ? 'selected' : '' %>>Stock: High to low</option>
+            <option value="name_asc" <%= sort === 'name_asc' ? 'selected' : '' %>>Name: A - Z</option>
+            <option value="updated_desc" <%= sort === 'updated_desc' ? 'selected' : '' %>>Recently updated</option>
+        </select>
+    </div>
+</div>
+
+<div id="listContainer" data-url="/admin/inventory" data-page="<%= currentPage %>">
+    <%- include("partials/inventoryTable") %>
+</div>
+
+<%- include("partials/adminFooter") %>
+
+<script>
+(function () {
+    const container = document.getElementById("listContainer");
+
+    async function save(row) {
+        const input = row.querySelector(".stock-input");
+        const btn = row.querySelector("[data-save-stock]");
+        btn.disabled = true;
+        const result = await adminFetch("/admin/inventory/" + row.dataset.id, { method: "PATCH", body: { stock: input.value.trim() } });
+        btn.disabled = false;
+
+        if (result.success) {
+            adminToast(result.message);
+            KiyaraList.reload(); // refresh badges, summary-relevant order and filters from the server
+        } else {
+            adminToast(result.message || "Could not update stock", "error");
+        }
+    }
+
+    container.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-save-stock]");
+        if (btn) save(btn.closest("tr"));
+    });
+    container.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && e.target.classList.contains("stock-input")) { e.preventDefault(); save(e.target.closest("tr")); }
+    });
+})();
+</script>
+</body>
+</html>

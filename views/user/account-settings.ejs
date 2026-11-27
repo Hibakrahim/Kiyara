@@ -1,0 +1,96 @@
+<%- include("../partials/storeHeader") %>
+
+<div class="account-layout">
+    <%- include("../partials/accountSidebar", { user, active: "settings" }) %>
+
+    <main class="account-main">
+        <h1>Account Settings</h1>
+        <p style="color:var(--muted); margin-top:-14px; margin-bottom:28px;">
+            Manage your personal information, security preferences, and account communication settings.
+        </p>
+
+        <% if (success) { %>
+            <div class="alert alert-success"><%= success %></div>
+        <% } %>
+
+        <div class="card">
+            <div class="card-header">
+                <h3>Personal Details</h3>
+                <a href="/profile/edit" class="edit-link">Edit</a>
+            </div>
+            <div class="detail-grid">
+                <div class="item">
+                    <div class="label">First Name</div>
+                    <div class="value"><%= user.firstName %></div>
+                </div>
+                <div class="item">
+                    <div class="label">Last Name</div>
+                    <div class="value"><%= user.lastName %></div>
+                </div>
+                <div class="item">
+                    <div class="label">Phone Number</div>
+                    <div class="value"><%= user.phone || '—' %></div>
+                </div>
+                <div class="item">
+                    <div class="label">DOB</div>
+                    <div class="value"><%= user.dob ? new Date(user.dob).toLocaleDateString('en-US', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '—' %></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <h3>Email &amp; Password</h3>
+            </div>
+            <div class="detail-grid">
+                <div class="item">
+                    <div class="label">Email Address</div>
+                    <div class="value">
+                        <%= user.email %>
+                        <% if (user.authProvider === 'LOCAL') { %>
+                            &nbsp;&middot;&nbsp;<a href="/profile/change-email" class="edit-link">Edit</a>
+                        <% } %>
+                    </div>
+                </div>
+                <div class="item">
+                    <div class="label">Password</div>
+                    <div class="value">
+                        <% if (user.authProvider === 'LOCAL') { %>
+                            &bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;
+                            &nbsp;&middot;&nbsp;<a href="/profile/change-password" class="edit-link">Change Password</a>
+                        <% } else { %>
+                            Managed by Google Sign-In
+                        <% } %>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <a href="#" id="deleteAccountLink" class="danger-link">Delete My Account</a>
+    </main>
+</div>
+
+<div class="modal-overlay" id="deleteModal">
+    <div class="confirm-modal">
+        <h4 style="margin:0 0 4px;">Delete your account?</h4>
+        <p>This will permanently remove your KIYARA account, profile, and saved addresses. This cannot be undone.</p>
+        <div class="row">
+            <button type="button" id="cancelDelete">Cancel</button>
+            <form action="/profile?_method=DELETE" method="POST" style="flex:1; margin:0;">
+                <button type="submit" class="danger" style="width:100%;">Delete</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    const link = document.getElementById("deleteAccountLink");
+    const modal = document.getElementById("deleteModal");
+    link.addEventListener("click", (e) => { e.preventDefault(); modal.classList.add("open"); });
+    document.getElementById("cancelDelete").addEventListener("click", () => modal.classList.remove("open"));
+    modal.addEventListener("click", (e) => { if (e.target === modal) modal.classList.remove("open"); });
+})();
+</script>
+
+<%- include("../partials/storeFooter") %>

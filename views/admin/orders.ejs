@@ -1,0 +1,42 @@
+<%- include("partials/adminHeader", { pageTitle: "Order Management", active: "orders" }) %>
+
+<div class="admin-toolbar">
+    <div style="display:flex; gap:12px; flex:1; flex-wrap:wrap;">
+        <div class="admin-search">
+            <input type="text" id="searchInput" placeholder="Search order ID, name, email or phone" value="<%= search %>" autocomplete="off">
+            <button type="button" class="clear-btn <%= search ? 'show' : '' %>" id="clearSearch" aria-label="Clear search">&times;</button>
+        </div>
+        <select name="status" data-list-filter class="admin-select">
+            <option value="all">All statuses</option>
+            <% Object.keys(STATUS_LABELS).forEach((key) => { %>
+                <option value="<%= key %>" <%= status === key ? 'selected' : '' %>><%= STATUS_LABELS[key] %></option>
+            <% }); %>
+        </select>
+        <select name="sort" data-list-filter class="admin-select">
+            <option value="date_desc" <%= sort === 'date_desc' ? 'selected' : '' %>>Date: Newest first</option>
+            <option value="date_asc" <%= sort === 'date_asc' ? 'selected' : '' %>>Date: Oldest first</option>
+            <option value="total_desc" <%= sort === 'total_desc' ? 'selected' : '' %>>Total: High to low</option>
+            <option value="total_asc" <%= sort === 'total_asc' ? 'selected' : '' %>>Total: Low to high</option>
+        </select>
+        <button type="button" class="btn-ghost" id="clearFilters">Clear filters</button>
+    </div>
+</div>
+
+<div id="listContainer" data-url="/admin/orders" data-page="<%= currentPage %>">
+    <%- include("partials/orderTable") %>
+</div>
+
+<%- include("partials/adminFooter") %>
+
+<script>
+// "Clear filters": empty search + reset both dropdowns, then reload the table from the server
+document.getElementById("clearFilters").addEventListener("click", () => {
+    document.getElementById("searchInput").value = "";
+    document.getElementById("clearSearch").classList.remove("show");
+    document.querySelector('select[name="status"]').value = "all";
+    document.querySelector('select[name="sort"]').value = "date_desc";
+    KiyaraList.reload(true);
+});
+</script>
+</body>
+</html>

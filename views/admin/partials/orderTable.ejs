@@ -1,0 +1,46 @@
+<table class="admin-table">
+    <thead>
+        <tr>
+            <th>Order ID</th>
+            <th>Date</th>
+            <th>Customer</th>
+            <th>Items</th>
+            <th>Total</th>
+            <th>Status</th>
+            <th style="width:110px;">Action</th>
+        </tr>
+    </thead>
+    <tbody>
+        <% if (!orders || orders.length === 0) { %>
+            <tr><td colspan="7" style="text-align:center; color:var(--muted); padding:40px;">
+                <%= (search || status) ? 'No orders match your search or filters.' : 'No orders yet.' %>
+            </td></tr>
+        <% } else { %>
+            <% orders.forEach((o) => { %>
+                <tr>
+                    <td><strong><%= o.orderId %></strong></td>
+                    <td><%= new Date(o.createdAt).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) %></td>
+                    <td>
+                        <%= o.customerName %>
+                        <div style="color:var(--muted); font-size:12px;"><%= o.customerEmail %><% if (o.customerPhone) { %> &middot; <%= o.customerPhone %><% } %></div>
+                    </td>
+                    <td><%= o.items.reduce((n, i) => n + qtyState(i).billed, 0) %></td>
+                    <td>$<%= o.total.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) %></td>
+                    <% const badge = orderBadge(o); %>
+                    <td><span class="order-status st-<%= badge.key %>"><%= badge.label %></span></td>
+                    <td><a class="action-btn" href="/admin/orders/<%= o.orderId %>">View detail</a></td>
+                </tr>
+            <% }); %>
+        <% } %>
+    </tbody>
+</table>
+
+<%
+    let extra = "";
+    if (search) extra += "&search=" + encodeURIComponent(search);
+    if (status) extra += "&status=" + encodeURIComponent(status);
+    if (sort && sort !== "date_desc") extra += "&sort=" + encodeURIComponent(sort);
+%>
+<%- include("pagination", { baseUrl: "/admin/orders", extra }) %>
+
+<p style="text-align:center; color:var(--muted); font-size:12px; margin-top:14px;"><%= totalOrders %> order<%= totalOrders === 1 ? '' : 's' %></p>

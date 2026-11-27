@@ -1,0 +1,51 @@
+<table class="admin-table">
+    <thead>
+        <tr>
+            <th style="width:50px;">#</th>
+            <th>Name</th>
+            <th>Description</th>
+            <% if (deleted) { %><th>Deleted on</th><% } else { %><th>Created</th><th>Status</th><% } %>
+            <th style="width:230px;">Actions</th>
+        </tr>
+    </thead>
+    <tbody>
+        <% if (!categories || categories.length === 0) { %>
+            <tr><td colspan="<%= deleted ? 5 : 6 %>" style="text-align:center; color:var(--muted); padding:40px;">
+                <%= search ? 'No categories match "' + search + '".' : (deleted ? 'No deleted categories.' : 'No categories yet. Click "Add Category" to create one.') %>
+            </td></tr>
+        <% } else { %>
+            <% categories.forEach((c, i) => { %>
+                <tr>
+                    <td><%= (currentPage - 1) * pageSize + i + 1 %></td>
+                    <td><strong><%= c.name %></strong></td>
+                    <td style="color:var(--muted);"><%= c.description || '—' %></td>
+                    <% if (deleted) { %>
+                        <td><%= c.deletedAt ? new Date(c.deletedAt).toLocaleDateString('en-US', { day: '2-digit', month: 'short', year: 'numeric' }) : '—' %></td>
+                    <% } else { %>
+                        <td><%= new Date(c.createdAt).toLocaleDateString('en-US', { day: '2-digit', month: 'short', year: 'numeric' }) %></td>
+                        <td>
+                            <span class="status-pill <%= c.isListed ? 'active' : 'blocked' %>"><%= c.isListed ? 'Listed' : 'Unlisted' %></span>
+                        </td>
+                    <% } %>
+                    <td>
+                        <div class="row-actions">
+                        <% if (deleted) { %>
+                            <button type="button" class="action-btn unblock" data-action="restore" data-id="<%= c._id %>" data-name="<%= c.name %>">Restore</button>
+                        <% } else { %>
+                            <button type="button" class="action-btn" data-action="edit" data-id="<%= c._id %>"
+                                data-name="<%= c.name %>" data-description="<%= c.description || '' %>">Edit</button>
+                            <button type="button" class="action-btn <%= c.isListed ? 'block' : 'unblock' %>" data-action="toggle"
+                                data-id="<%= c._id %>" data-name="<%= c.name %>" data-listed="<%= c.isListed %>"><%= c.isListed ? 'Unlist' : 'List' %></button>
+                            <button type="button" class="action-btn block" data-action="delete" data-id="<%= c._id %>" data-name="<%= c.name %>">Delete</button>
+                        <% } %>
+                        </div>
+                    </td>
+                </tr>
+            <% }); %>
+        <% } %>
+    </tbody>
+</table>
+
+<%- include("pagination", { baseUrl: "/admin/categories", extra: (search ? "&search=" + encodeURIComponent(search) : "") + (deleted ? "&view=deleted" : "") }) %>
+
+<p style="text-align:center; color:var(--muted); font-size:12px; margin-top:14px;"><%= totalCategories %> <%= deleted ? 'deleted ' : '' %>categor<%= totalCategories === 1 ? 'y' : 'ies' %></p>

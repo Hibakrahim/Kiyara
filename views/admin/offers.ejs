@@ -1,0 +1,132 @@
+<%- include("partials/adminHeader", { pageTitle: "Offer Management", active: "offers" }) %>
+
+<div class="tab-row">
+    <a href="/admin/offers?tab=product" class="<%= tab === 'product' ? 'active' : '' %>">Product offers</a>
+    <a href="/admin/offers?tab=category" class="<%= tab === 'category' ? 'active' : '' %>">Category offers</a>
+    <a href="/admin/offers?tab=referral" class="<%= tab === 'referral' ? 'active' : '' %>">Referral offer</a>
+</div>
+
+<% if (tab !== 'referral') { %>
+    <p class="muted" style="font-size:13px; margin:0 0 14px;">A product is always sold at the <strong>largest</strong> discount that applies to it: its own discount, its product offer, or its category offer - they are never added together.</p>
+
+    <div class="card dash-card">
+        <h3>New <%= tab %> offer</h3>
+        <form id="offerForm" novalidate data-url="/admin/offers/<%= tab %>">
+            <div class="form-grid">
+                <div class="field"><label>Offer name</label><input type="text" name="name" maxlength="60" placeholder="e.g. Diwali sale"><p class="err" data-err="name"></p></div>
+                <% if (tab === 'product') { %>
+                    <div class="field"><label>Product</label>
+                        <select name="product"><option value="">Select a product</option>
+                            <% targets.products.forEach((p) => { %><option value="<%= p._id %>"><%= p.name %> ($<%= p.price %>)</option><% }) %>
+                        </select><p class="err" data-err="product"></p></div>
+                <% } else { %>
+                    <div class="field"><label>Category</label>
+                        <select name="category"><option value="">Select a category</option>
+                            <% targets.categories.forEach((c) => { %><option value="<%= c._id %>"><%= c.name %></option><% }) %>
+                        </select><p class="err" data-err="category"></p></div>
+                <% } %>
+                <div class="field"><label>Discount (%)</label><input type="number" name="discountPercent" min="1" max="90" step="1"><p class="err" data-err="discountPercent"></p></div>
+                <div class="field"><label>Starts (optional)</label><input type="date" name="startsAt"><p class="err" data-err="startsAt"></p></div>
+                <div class="field"><label>Ends (optional)</label><input type="date" name="endsAt"><p class="err" data-err="endsAt"></p></div>
+            </div>
+            <button type="submit" class="btn-olive" style="margin-top:6px;">Create offer</button>
+        </form>
+    </div>
+
+    <table class="admin-table">
+        <thead><tr><th><%= tab === 'product' ? 'Product' : 'Category' %></th><th>Offer</th><th>Discount</th><th>Validity</th><th>Status</th><th style="width:150px;">Action</th></tr></thead>
+        <tbody>
+            <% if (list.offers.length === 0) { %>
+                <tr><td colspan="6" style="text-align:center; color:var(--muted); padding:40px;">No <%= tab %> offers yet.</td></tr>
+            <% } else { list.offers.forEach((o) => { %>
+                <tr>
+                    <td><strong><%= tab === 'product' ? (o.product ? o.product.name : 'Deleted product') : (o.category ? o.category.name : 'Deleted category') %></strong></td>
+                    <td><%= o.name %></td>
+                    <td><%= o.discountPercent %>%</td>
+                    <td style="font-size:12px;"><%= o.startsAt ? new Date(o.startsAt).toLocaleDateString('en-GB') : 'Now' %> &rarr; <%= o.endsAt ? new Date(o.endsAt).toLocaleDateString('en-GB') : 'No end' %></td>
+                    <td><span class="status-pill <%= o.state.toLowerCase() %>"><%= o.state.charAt(0) + o.state.slice(1).toLowerCase() %></span></td>
+                    <td>
+                        <button type="button" class="link-plain" data-toggle="<%= o._id %>"><%= o.isActive ? 'Pause' : 'Activate' %></button>
+                        <button type="button" class="link-danger" data-delete="<%= o._id %>">Delete</button>
+                    </td>
+                </tr>
+            <% }) } %>
+        </tbody>
+    </table>
+    <%- include("partials/adminPager", { totalPages: list.totalPages, currentPage: list.currentPage, baseUrl: '/admin/offers?tab=' + tab }) %>
+<% } else { %>
+    <p class="muted" style="font-size:13px; margin:0 0 14px;">When a new customer signs up with a friend's <strong>referral code</strong> or through the friend's <strong>invite link</strong> (both are on the customer's Wallet page), both of them receive wallet credit.</p>
+
+    <div class="card dash-card" style="max-width:640px;">
+        <h3>Referral reward</h3>
+        <form id="referralForm" novalidate>
+            <div class="form-grid">
+                <div class="field"><label>Reward for the sharer ($)</label><input type="number" name="referrerReward" min="0" step="0.01" value="<%= referral ? referral.referrerReward : 0 %>"><p class="err" data-err="referrerReward"></p></div>
+                <div class="field"><label>Reward for the new customer ($)</label><input type="number" name="refereeReward" min="0" step="0.01" value="<%= referral ? referral.refereeReward : 0 %>"><p class="err" data-err="refereeReward"></p></div>
+                <div class="field"><label>Starts (optional)</label><input type="date" name="startsAt" value="<%= referral && referral.startsAt ? new Date(referral.startsAt).toISOString().slice(0, 10) : '' %>"><p class="err" data-err="startsAt"></p></div>
+                <div class="field"><label>Ends (optional)</label><input type="date" name="endsAt" value="<%= referral && referral.endsAt ? new Date(referral.endsAt).toISOString().slice(0, 10) : '' %>"><p class="err" data-err="endsAt"></p></div>
+            </div>
+            <label style="display:flex; gap:8px; align-items:center; margin:12px 0;"><input type="checkbox" name="isActive" <%= !referral || referral.isActive ? 'checked' : '' %>> Offer is switched on</label>
+            <button type="submit" class="btn-olive">Save referral offer</button>
+        </form>
+    </div>
+<% } %>
+
+<%- include("partials/adminFooter") %>
+<script>
+(function () {
+    const showErrors = (form, errors) => form.querySelectorAll("[data-err]").forEach((p) => (p.textContent = (errors && errors[p.dataset.err]) || ""));
+
+    const offerForm = document.getElementById("offerForm");
+    if (offerForm) {
+        offerForm.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            showErrors(offerForm, {});
+            const body = Object.fromEntries(new FormData(offerForm).entries());
+            const quick = {};
+            if (!body.name || body.name.trim().length < 3) quick.name = "Offer name must be 3-60 characters";
+            if (body.product === "") quick.product = "Select a product";
+            if (body.category === "") quick.category = "Select a category";
+            const pct = Number(body.discountPercent);
+            if (!Number.isInteger(pct) || pct < 1 || pct > 90) quick.discountPercent = "Discount must be a whole number from 1 to 90";
+            if (body.startsAt && body.endsAt && body.endsAt <= body.startsAt) quick.endsAt = "The end date must be after the start date";
+            if (Object.keys(quick).length) return showErrors(offerForm, quick);
+
+            const data = await adminFetch(offerForm.dataset.url, { body });
+            if (!data.success) { showErrors(offerForm, data.errors); return adminToast(data.message || "Please fix the highlighted fields", "error"); }
+            adminToast(data.message);
+            setTimeout(() => location.reload(), 600);
+        });
+    }
+
+    const referralForm = document.getElementById("referralForm");
+    if (referralForm) {
+        referralForm.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            showErrors(referralForm, {});
+            const body = Object.fromEntries(new FormData(referralForm).entries());
+            body.isActive = referralForm.querySelector('[name="isActive"]').checked;
+            const data = await adminFetch("/admin/offers/referral", { method: "PUT", body });
+            if (!data.success) { showErrors(referralForm, data.errors); return adminToast(data.message || "Please fix the highlighted fields", "error"); }
+            adminToast(data.message);
+        });
+    }
+
+    document.querySelectorAll("[data-toggle]").forEach((b) =>
+        b.addEventListener("click", async () => {
+            const data = await adminFetch("/admin/offers/" + b.dataset.toggle + "/toggle", { method: "PATCH" });
+            adminToast(data.message || "Done", data.success ? "success" : "error");
+            if (data.success) setTimeout(() => location.reload(), 500);
+        })
+    );
+    document.querySelectorAll("[data-delete]").forEach((b) =>
+        b.addEventListener("click", async () => {
+            const ok = await confirmAction({ title: "Delete this offer?", body: "Product prices go back to their other discounts straight away.", confirmText: "Delete" });
+            if (!ok) return;
+            const data = await adminFetch("/admin/offers/" + b.dataset.delete, { method: "DELETE" });
+            adminToast(data.message || "Done", data.success ? "success" : "error");
+            if (data.success) setTimeout(() => location.reload(), 500);
+        })
+    );
+})();
+</script>
